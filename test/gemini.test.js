@@ -66,7 +66,7 @@ test("gemini: sends the documented request and returns the answer, labelled with
   assert.equal(init.headers.Authorization, `Bearer ${FAKE_KEY}`);
   assert.equal(init.headers["Content-Type"], "application/json");
   assert.equal(body.model, DEFAULT_GEMINI_MODEL);
-  assert.equal(body.max_tokens, 1500);
+  assert.equal(body.max_tokens, 16000);
   assert.deepEqual(body.messages, [{ role: "user", content: "hi" }]);
 });
 

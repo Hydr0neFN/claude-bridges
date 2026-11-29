@@ -142,7 +142,8 @@ async function main(args) {
   }
 
   // agy stays a valid engine (opt-in); its quota is kept for farmer work.
-  const rawOrder = args.order || process.env.CONSULT_ORDER || "copilot,codex,deepseek,vertex:google/gemini-4-neon,nim,openrouter,opencode,azure,gemini,vertex:zai-org/glm-5.2-maas";
+  // 2026-11-29 (owner): Vertex removed from the default panel (GCP billed real money beyond the credit; a budget is no cap). agy back in.
+  const rawOrder = args.order || process.env.CONSULT_ORDER || "copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini";
   // A retired engine is a hard usage error, not a silent drop (parseOrderDetailed still drops unknown entries).
   const retiredEntry = retiredInOrder(rawOrder);
   if (retiredEntry) {
