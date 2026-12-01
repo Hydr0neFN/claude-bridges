@@ -15,6 +15,7 @@ import {
   vertexModel,
   vertexMaxTokens,
   vertexTimeoutSec,
+  readVertexKey,
   resetVertexTokenCache,
   runSpec,
   panelModels,
@@ -73,6 +74,35 @@ const run = (fetchImpl, extra = {}) =>
   });
 
 const NOW_MS = Date.parse("2026-11-22T12:00:00Z");
+
+const home = "/h";
+const secrets = path.join(home, ".secrets", "gcp-vertex-key.json");
+const legacy = path.join(home, ".gcp-vertex-key.json");
+const custom = "/custom/key.json";
+const missing = "/missing/key.json";
+const noKey = (p) => `no key file (${p}; set VERTEX_KEY_FILE)`;
+const keyJson = (project_id) => JSON.stringify({ client_email: CLIENT_EMAIL, private_key: "fake", project_id });
+for (const [name, env, content, oldContent, ok, expected, reads] of [
+  ["VERTEX_KEY_FILE overrides default files", { VERTEX_KEY_FILE: ` ${custom} ` }, keyJson("secrets"), keyJson("legacy"), true, "custom", [custom]],
+  ["missing VERTEX_KEY_FILE override does not fall back", { VERTEX_KEY_FILE: missing }, keyJson("secrets"), keyJson("legacy"), false, noKey(missing), [missing]],
+  ["uses the secrets file without reading legacy", {}, keyJson("secrets"), keyJson("legacy"), true, "secrets", [secrets]],
+  ["uses legacy when the secrets file is missing", {}, undefined, keyJson("legacy"), true, "legacy", [secrets, legacy]],
+  ["invalid secrets file does not fall back", {}, "", keyJson("legacy"), false, `invalid key file JSON (${secrets})`, [secrets]],
+  ["reports when both files are missing", {}, undefined, undefined, false, noKey(legacy), [secrets, legacy]],
+]) {
+  test(`readVertexKey: ${name}`, () => {
+    const calls = [];
+    const readFile = (p) => {
+      calls.push(p);
+      const text = p === secrets ? content : p === legacy ? oldContent : p === custom ? keyJson("custom") : undefined;
+      return text ?? noFile();
+    };
+    const result = readVertexKey({ env, home, readFile });
+    assert.equal(result.ok, ok);
+    assert.equal(ok ? result.projectId : result.reason, expected);
+    assert.deepEqual(calls, reads);
+  });
+}
 
 test("vertex: OAuth token request body, RS256 JWT header/claims/signature, and chat request shape", async () => {
   resetVertexTokenCache();

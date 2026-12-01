@@ -33,18 +33,31 @@ const sleeper = () => {
 // A one-model chain keeps the single-request tests below single-request; chain behaviour has its own tests at the end.
 const envWithKey = { NIM_API_KEY: FAKE_KEY, NIM_CHAIN: DEFAULT_NIM_MODEL };
 
-test("resolveNimKey: env > NIM_KEY_PATH file > home default > missing", () => {
-  const files = { "/custom/key": " from-custom \n", [path.join("/h", ".nvidia-nim-key")]: "from-home\n" };
-  const readFile = (p) => {
-    if (p in files) return files[p];
-    throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
-  };
-  assert.equal(resolveNimKey({ env: { NIM_API_KEY: "from-env", NIM_KEY_PATH: "/custom/key" }, home: "/h", readFile }), "from-env");
-  assert.equal(resolveNimKey({ env: { NIM_KEY_PATH: "/custom/key" }, home: "/h", readFile }), "from-custom");
-  assert.equal(resolveNimKey({ env: {}, home: "/h", readFile }), "from-home");
-  assert.equal(resolveNimKey({ env: {}, home: "/nowhere", readFile }), "");
-  assert.equal(resolveNimKey({ env: { NIM_KEY_PATH: "/missing" }, home: "/h", readFile }), "");
-});
+const home = "/h";
+const secrets = path.join(home, ".secrets", "nvidia-nim-key");
+const legacy = path.join(home, ".nvidia-nim-key");
+const custom = "/custom/key";
+const files = { [custom]: " from-custom \n", [legacy]: "from-home\n" };
+for (const [name, env, content, expected, reads] of [
+  ["NIM_API_KEY wins without reading files", { NIM_API_KEY: " from-env ", NIM_KEY_PATH: custom }, "from-secrets", "from-env", []],
+  ["NIM_KEY_PATH overrides default files", { NIM_KEY_PATH: custom }, "from-secrets", "from-custom", [custom]],
+  ["missing NIM_KEY_PATH does not fall back", { NIM_KEY_PATH: "/missing" }, "from-secrets", "", ["/missing"]],
+  ["uses the secrets file without reading legacy", {}, " from-secrets \n", "from-secrets", [secrets]],
+  ["uses legacy when the secrets file is missing", {}, undefined, "from-home", [secrets, legacy]],
+  ["blank secrets file does not fall back", {}, " \n", "", [secrets]],
+]) {
+  test(`resolveNimKey: ${name}`, () => {
+    const calls = [];
+    const readFile = (p) => {
+      calls.push(p);
+      const text = p === secrets ? content : files[p];
+      if (text !== undefined) return text;
+      throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+    };
+    assert.ok(resolveNimKey({ env, home, readFile }) === expected, "resolved key should match the expected fixture");
+    assert.deepEqual(calls, reads);
+  });
+}
 
 test("extractAnswer: plain, think-stripped, unterminated think", () => {
   assert.deepEqual(extractAnswer(reply({ content: "  hi  " })), { ok: true, body: "hi" });
@@ -121,7 +134,7 @@ test("nim: missing key fails without touching the network", async () => {
   const f = fakeFetch([]);
   const r = await ENGINES.nim({ prompt: "p", timeoutSec: 5, env: {}, home: "/nowhere", readFile: () => { throw new Error("no"); }, fetchImpl: f });
   assert.equal(r.ok, false);
-  assert.equal(r.reason, "no NIM_API_KEY (env or ~/.nvidia-nim-key)");
+  assert.equal(r.reason, "no NIM_API_KEY (env or ~/.secrets/nvidia-nim-key or ~/.nvidia-nim-key)");
   assert.equal(f.calls.length, 0);
 });
 

@@ -46,7 +46,7 @@ Overrides for the consult panel: `COPILOT_BRIDGE_BIN`, `CODEX_BRIDGE_BIN`, `AGY_
 | `DEEPSEEKER_API_KEY` | (read from proxy `.env`) | Proxy API key; falls back to `DEEPSEEKER_ENV_PATH` |
 | `DEEPSEEKER_ENV_PATH` | `~/Claude/deeperseeker/.env` | Where to read the key from when the env var is unset |
 | `NIM_API_KEY` | (unset) | NVIDIA NIM key; takes precedence over the key file |
-| `NIM_KEY_PATH` | `~/.nvidia-nim-key` | Key file read when `NIM_API_KEY` is unset |
+| `NIM_KEY_PATH` | `~/.secrets/nvidia-nim-key` (fallback: `~/.nvidia-nim-key`) | Key file override when `NIM_API_KEY` is unset |
 | `NIM_MODEL` | `nvidia/nemotron-3-ultra-550b-a55b` | Default NIM model when neither the order entry nor `--nim-model` sets one (first step of the fallback chain) |
 | `NIM_CHAIN` | `nvidia/nemotron-3-ultra-550b-a55b,minimaxai/minimax-m3.1-flash,nvidia/nemotron-3.5-super-vl-120b-a12b,z-ai/glm-5.3-flash` | Comma list of models the fallback chain walks after the requested one (4 attempts at most; each step 120 s at most, whole chain within `NIM_TIMEOUT`) |
 | `NIM_BASE` | `https://integrate.api.nvidia.com` | NIM API base URL |
@@ -54,20 +54,20 @@ Overrides for the consult panel: `COPILOT_BRIDGE_BIN`, `CODEX_BRIDGE_BIN`, `AGY_
 | `NIM_TIMEOUT` | `600` | NIM timeout in seconds (positive number); capped at 600, ignores `CONSULT_TIMEOUT`. MCP registrations need `"timeout": 660000` or more to use all of it |
 | `NIM_MODELS_CHECK_DAYS` | `14` | Interval of the NIM new-model check (positive number of days) |
 | `OPENROUTER_API_KEY` | (unset) | OpenRouter key; takes precedence over the key file |
-| `OPENROUTER_KEY_PATH` | `~/.openrouter-key` | Key file read when `OPENROUTER_API_KEY` is unset (the first `sk-or-...` token is used) |
+| `OPENROUTER_KEY_PATH` | `~/.secrets/openrouter-key` (fallback: `~/.openrouter-key`) | Key file override when `OPENROUTER_API_KEY` is unset (the first `sk-or-...` token is used) |
 | `OPENROUTER_MODEL` | `baidu/ernie-5.5-flash-preview:free` | Default OpenRouter model when neither the order entry nor `--openrouter-model` sets one (first step of the fallback chain) |
 | `OPENROUTER_CHAIN` | `baidu/ernie-5.5-flash-preview:free,dots-studio/dots-3-note-preview:free,cohere/north-mini-code:free,recursive/flint-v1.0:free,liquid/lfm-3-1.7b:free` | Comma list of models the fallback chain walks after the requested one (5 attempts at most; each step 60 s at most, whole chain within `OPENROUTER_TIMEOUT`) |
 | `OPENROUTER_TIMEOUT` | `300` | Whole openrouter chain budget in seconds (positive number); capped at 600, ignores `CONSULT_TIMEOUT` |
 | `DEEPSEEK_API_KEY` | (unset) | Official DeepSeek API key for `dsapi`; takes precedence over the key file |
-| `DSAPI_KEY_PATH` | `~/.deepseek-api-key` | Key file read when `DEEPSEEK_API_KEY` is unset (the first `sk-...` token is used) |
+| `DSAPI_KEY_PATH` | `~/.secrets/deepseek-api.txt` (fallback: `~/.deepseek-api-key`) | Key file override when `DEEPSEEK_API_KEY` is unset (the first `sk-...` token is used) |
 | `DSAPI_MODEL` | `deepseek-flash` | Default `dsapi` model when neither the order entry nor `--dsapi-model` sets one; must be a flash id (no `pro`/`reasoner`) |
-| `AZURE_OPENAI_KEY` | (unset) | Azure OpenAI key; takes precedence over `~/.azure-openai-key` |
+| `AZURE_OPENAI_KEY` | (unset) | Azure OpenAI key; takes precedence over `~/.secrets/azure-openai-key` (fallback: `~/.azure-openai-key`) |
 | `AZURE_OPENAI_ENDPOINT` | (unset) | Azure OpenAI resource endpoint; takes precedence over `~/.azure-openai-endpoint` |
 | `AZURE_OPENAI_MODEL` | `gpt-6.2-astra` | Default Azure model when neither the order entry nor `--azure-model` sets one |
 | `AZURE_MAX_TOKENS` | `16000` | `max_completion_tokens` sent to Azure |
 | `AZURE_TIMEOUT` | `300` | Azure timeout in seconds (positive number); capped at 600, ignores `CONSULT_TIMEOUT` |
 | `AZURE_REASONING_EFFORT` | `high` | `reasoning_effort` sent to Azure (`none\|minimal\|low\|medium\|high\|xhigh\|max`; `none` omits the field) |
-| `VERTEX_KEY_FILE` | `~/.gcp-vertex-key.json` | GCP service-account JSON key file |
+| `VERTEX_KEY_FILE` | `~/.secrets/gcp-vertex-key.json` (fallback: `~/.gcp-vertex-key.json`) | GCP service-account JSON key file override |
 | `VERTEX_PROJECT` | (project_id from key file) | GCP project id; overrides `project_id` from the key file |
 | `VERTEX_MODEL` | `google/gemini-4-neon` | Default Vertex AI model when neither the order entry nor `--vertex-model` sets one |
 | `VERTEX_TIMEOUT` | `300` | Vertex AI timeout in seconds (positive number); capped at 600, ignores `CONSULT_TIMEOUT` |

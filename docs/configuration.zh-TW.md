@@ -46,7 +46,7 @@ consult 小組的覆寫變數：`COPILOT_BRIDGE_BIN`、`CODEX_BRIDGE_BIN`、`AGY
 | `DEEPSEEKER_API_KEY` | （從 proxy `.env` 讀取） | Proxy API key，未設時回退至 `DEEPSEEKER_ENV_PATH` |
 | `DEEPSEEKER_ENV_PATH` | `~/Claude/deeperseeker/.env` | 環境變數未設時，從何處讀取金鑰 |
 | `NIM_API_KEY` | （未設定） | NVIDIA NIM 金鑰，優先於金鑰檔案 |
-| `NIM_KEY_PATH` | `~/.nvidia-nim-key` | 未設 `NIM_API_KEY` 時讀取的金鑰檔案 |
+| `NIM_KEY_PATH` | `~/.secrets/nvidia-nim-key`（備援：`~/.nvidia-nim-key`） | 未設 `NIM_API_KEY` 時可指定金鑰檔案 |
 | `NIM_MODEL` | `nvidia/nemotron-3-ultra-550b-a55b` | 順序項目與 `--nim-model` 都未指定時的預設 NIM 模型（備援鏈第一步） |
 | `NIM_CHAIN` | `nvidia/nemotron-3-ultra-550b-a55b,minimaxai/minimax-m3.1-flash,nvidia/nemotron-3.5-super-vl-120b-a12b,z-ai/glm-5.3-flash` | 備援鏈在指定模型之後依序嘗試的模型（逗號分隔；最多 4 次，每步最多 120 秒，整條鏈受 `NIM_TIMEOUT` 限制） |
 | `NIM_BASE` | `https://integrate.api.nvidia.com` | NIM API 基底 URL |
@@ -54,20 +54,20 @@ consult 小組的覆寫變數：`COPILOT_BRIDGE_BIN`、`CODEX_BRIDGE_BIN`、`AGY
 | `NIM_TIMEOUT` | `600` | NIM 逾時時間（正數，單位為秒），上限 600，不受 `CONSULT_TIMEOUT` 影響。MCP 註冊需設定 `"timeout": 660000` 或更大才能用滿 |
 | `NIM_MODELS_CHECK_DAYS` | `14` | NIM 新模型檢查的間隔（正數，單位為天） |
 | `OPENROUTER_API_KEY` | （未設定） | OpenRouter 金鑰，優先於金鑰檔案 |
-| `OPENROUTER_KEY_PATH` | `~/.openrouter-key` | 未設 `OPENROUTER_API_KEY` 時讀取的金鑰檔案（取第一個 `sk-or-...` 字串） |
+| `OPENROUTER_KEY_PATH` | `~/.secrets/openrouter-key`（備援：`~/.openrouter-key`） | 未設 `OPENROUTER_API_KEY` 時可指定金鑰檔案（取第一個 `sk-or-...` 字串） |
 | `OPENROUTER_MODEL` | `baidu/ernie-5.5-flash-preview:free` | 順序項目與 `--openrouter-model` 都未指定時的預設 OpenRouter 模型（備援鏈第一步） |
 | `OPENROUTER_CHAIN` | `baidu/ernie-5.5-flash-preview:free,dots-studio/dots-3-note-preview:free,cohere/north-mini-code:free,recursive/flint-v1.0:free,liquid/lfm-3-1.7b:free` | 備援鏈在指定模型之後依序嘗試的模型（逗號分隔；最多 5 次，每步最多 60 秒，整條鏈受 `OPENROUTER_TIMEOUT` 限制） |
 | `OPENROUTER_TIMEOUT` | `300` | openrouter 整條備援鏈的逾時秒數（正數）；上限 600，忽略 `CONSULT_TIMEOUT` |
 | `DEEPSEEK_API_KEY` | （未設定） | `dsapi` 使用的 DeepSeek 官方 API 金鑰，優先於金鑰檔案 |
-| `DSAPI_KEY_PATH` | `~/.deepseek-api-key` | 未設 `DEEPSEEK_API_KEY` 時讀取的金鑰檔案（取第一個 `sk-...` 字串） |
+| `DSAPI_KEY_PATH` | `~/.secrets/deepseek-api.txt`（備援：`~/.deepseek-api-key`） | 未設 `DEEPSEEK_API_KEY` 時可指定金鑰檔案（取第一個 `sk-...` 字串） |
 | `DSAPI_MODEL` | `deepseek-flash` | 順序項目與 `--dsapi-model` 都未指定時的預設 `dsapi` 模型；必須是 flash ID（不含 `pro`/`reasoner`） |
-| `AZURE_OPENAI_KEY` | （未設定） | Azure OpenAI 金鑰，優先於 `~/.azure-openai-key` |
+| `AZURE_OPENAI_KEY` | （未設定） | Azure OpenAI 金鑰，優先於 `~/.secrets/azure-openai-key`（備援：`~/.azure-openai-key`） |
 | `AZURE_OPENAI_ENDPOINT` | （未設定） | Azure OpenAI 資源端點，優先於 `~/.azure-openai-endpoint` |
 | `AZURE_OPENAI_MODEL` | `gpt-6.2-astra` | 順序項目與 `--azure-model` 都未指定時的預設 Azure 模型 |
 | `AZURE_MAX_TOKENS` | `16000` | 傳給 Azure 的 `max_completion_tokens` |
 | `AZURE_TIMEOUT` | `300` | Azure 逾時秒數（正數）；上限 600，忽略 `CONSULT_TIMEOUT` |
 | `AZURE_REASONING_EFFORT` | `high` | 傳給 Azure 的 `reasoning_effort`（`none\|minimal\|low\|medium\|high\|xhigh\|max`；設為 `none` 時省略此欄位） |
-| `VERTEX_KEY_FILE` | `~/.gcp-vertex-key.json` | GCP 服務帳號 JSON 金鑰檔案路徑 |
+| `VERTEX_KEY_FILE` | `~/.secrets/gcp-vertex-key.json`（備援：`~/.gcp-vertex-key.json`） | 可覆寫 GCP 服務帳號 JSON 金鑰檔案路徑 |
 | `VERTEX_PROJECT` | （金鑰檔中的 `project_id`） | GCP 專案 ID；設定時優先於金鑰檔中的 `project_id` |
 | `VERTEX_MODEL` | `google/gemini-4-neon` | 順序項目與 `--vertex-model` 都未指定時的預設 Vertex AI 模型 |
 | `VERTEX_TIMEOUT` | `300` | Vertex AI 逾時秒數（正數）；上限 600，忽略 `CONSULT_TIMEOUT` |

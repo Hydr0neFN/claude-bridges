@@ -55,6 +55,30 @@ test("resolveGeminiKey: env > file (first AIza token) > missing", () => {
   assert.equal(resolveGeminiKey({ env: { GEMINI_API_KEY: "  " }, home: "/nowhere", readFile: missingKey }), "");
 });
 
+const home = "/h";
+const secrets = path.join(home, ".secrets", "gemini-api-key");
+const legacy = path.join(home, ".gemini-api-key");
+const custom = "/custom/key";
+for (const [name, env, content, expected, reads] of [
+  ["GEMINI_API_KEY wins without reading files", { GEMINI_API_KEY: " from-env " }, ALT_KEY, "from-env", []],
+  ["GEMINI_KEY_PATH overrides default files", { GEMINI_KEY_PATH: custom }, ALT_KEY, FAKE_KEY, [custom]],
+  ["missing GEMINI_KEY_PATH does not fall back", { GEMINI_KEY_PATH: "/missing" }, ALT_KEY, "", ["/missing"]],
+  ["uses the secrets file without reading legacy", {}, ALT_KEY, ALT_KEY, [secrets]],
+  ["uses legacy when the secrets file is missing", {}, undefined, FAKE_KEY, [secrets, legacy]],
+  ["secrets file without a token does not fall back", {}, "no token here", "", [secrets]],
+]) {
+  test(`resolveGeminiKey: ${name}`, () => {
+    const calls = [];
+    const readFile = (p) => {
+      calls.push(p);
+      const text = p === secrets ? content : p === legacy || p === custom ? FAKE_KEY : undefined;
+      return text ?? missingKey();
+    };
+    assert.ok(resolveGeminiKey({ env, home, readFile }) === expected, "resolved key should match the expected fixture");
+    assert.deepEqual(calls, reads);
+  });
+}
+
 test("gemini: sends the documented request and returns the answer, labelled with the model", async () => {
   const f = fakeFetch([ok({ content: " ok " })]);
   const r = await run(f);
@@ -81,7 +105,7 @@ test("gemini: missing key -> failed result 'no key', no request", async () => {
   const r = await ENGINES.gemini({ prompt: "hi", env: {}, home: "/nowhere", readFile: missingKey, fetchImpl: f });
   assert.equal(r.ok, false);
   assert.equal(r.engine, `gemini:${DEFAULT_GEMINI_MODEL}`);
-  assert.equal(r.reason, "no key (env GEMINI_API_KEY or ~/.gemini-api-key)");
+  assert.equal(r.reason, "no key (env GEMINI_API_KEY or ~/.secrets/gemini-api-key or ~/.gemini-api-key)");
   assert.equal(f.calls.length, 0);
 });
 

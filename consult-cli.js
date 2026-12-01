@@ -93,7 +93,7 @@ async function cliEntry() {
     process.exit(0);
   } else if (args.checkNimModels) {
     const { skipped, cache } = await refreshNimModels({ force: true });
-    if (skipped === "no key") console.log("[consult] NIM: no key configured (env NIM_API_KEY or ~/.nvidia-nim-key), check skipped");
+    if (skipped === "no key") console.log("[consult] NIM: no key configured (env NIM_API_KEY or ~/.secrets/nvidia-nim-key or ~/.nvidia-nim-key), check skipped");
     else if (cache?.error) console.log(`[consult] NIM: check failed: ${cache.error}`);
     else console.log(formatNimNotice(cache) || `[consult] NIM: no new models (${cache?.seen.length ?? 0} known)`);
     // Only a listing failure in THIS run is an error; a stale error in the cache must not fail a no-key run.

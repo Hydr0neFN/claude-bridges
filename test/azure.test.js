@@ -6,7 +6,7 @@ import os from "node:os";
 import { parseOrderDetailed, parseArgs } from "../lib/args.js";
 import { withLocks, readLocks, parseLimit, LOCKABLE } from "../lib/locks.js";
 import { validateSpec } from "../lib/debate.js";
-import { ENGINES, MODEL_ENGINES, DEFAULT_AZURE_MODEL, azureTimeoutSec, azureReasoningEffort, runSpec } from "../lib/engines.js";
+import { ENGINES, MODEL_ENGINES, DEFAULT_AZURE_MODEL, azureTimeoutSec, azureReasoningEffort, resolveAzureKey, runSpec } from "../lib/engines.js";
 
 // Built at runtime so no key-shaped literal lands in the repo.
 const KEY = "az" + "k".repeat(30);
@@ -66,6 +66,27 @@ test("azure: key and endpoint come from the files (first line, trimmed) when env
   assert.equal(f.calls[0].init.headers["api-key"], KEY);
 });
 
+const home = "/h";
+const secrets = path.join(home, ".secrets", "azure-openai-key");
+const legacy = path.join(home, ".azure-openai-key");
+for (const [name, env, content, expected, reads] of [
+  ["AZURE_OPENAI_KEY wins without reading files", { AZURE_OPENAI_KEY: " from-env " }, KEY, "from-env", []],
+  ["uses the secrets file without reading legacy", {}, `  ${KEY}  \nsecond line`, KEY, [secrets]],
+  ["uses legacy when the secrets file is missing", {}, undefined, "from-home", [secrets, legacy]],
+  ["blank first line in secrets file does not fall back", {}, " \nsecond line", "", [secrets]],
+]) {
+  test(`resolveAzureKey: ${name}`, () => {
+    const calls = [];
+    const readFile = (p) => {
+      calls.push(p);
+      const text = p === secrets ? content : p === legacy ? "from-home" : undefined;
+      return text ?? noFile();
+    };
+    assert.ok(resolveAzureKey({ env, home, readFile }) === expected, "resolved key should match the expected fixture");
+    assert.deepEqual(calls, reads);
+  });
+}
+
 test("azure: 429 with quota text locks through withLocks; a bare 429 does not lock for days", async () => {
   assert.ok(LOCKABLE.includes("azure"));
   const quota = "HTTP 429: You have exceeded your current quota, please check your plan and billing details";
@@ -100,7 +121,7 @@ test("azure: 429 with quota text locks through withLocks; a bare 429 does not lo
 test("azure: missing key or endpoint -> clean failure, no request, never a throw", async () => {
   const f = fakeFetch([ok({ content: "x" })]);
   const noKey = await run(f, { env: { AZURE_OPENAI_ENDPOINT: ENDPOINT } });
-  assert.deepEqual(noKey, { engine: "azure:gpt-6.2-astra", ok: false, reason: "no key (env AZURE_OPENAI_KEY or ~/.azure-openai-key)" });
+  assert.deepEqual(noKey, { engine: "azure:gpt-6.2-astra", ok: false, reason: "no key (env AZURE_OPENAI_KEY or ~/.secrets/azure-openai-key or ~/.azure-openai-key)" });
   const noEp = await run(f, { env: { AZURE_OPENAI_KEY: KEY } });
   assert.deepEqual(noEp, { engine: "azure:gpt-6.2-astra", ok: false, reason: "no endpoint (env AZURE_OPENAI_ENDPOINT or ~/.azure-openai-endpoint)" });
   const neither = await run(f, { env: {} });

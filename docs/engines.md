@@ -14,9 +14,9 @@ The `consult` tool currently fans out to **five engines**:
 | `openrouter` | OpenRouter free models (HTTP, not a CLI) | Free (rate-limited); in the default order (after `nim`), with a 5-model fallback chain |
 | `opencode` | Official OpenCode CLI (`opencode`, logged in to OpenCode Zen) on its free models | Free; in the default order (after `openrouter`), with a 5-model fallback chain (`OPENCODE_CHAIN` overrides, `--opencode-model M` starts it at M). Runs in an empty temp dir with the read-only `plan` agent, prompt on stdin. **Free models may be logged or used by the provider: send non-private prompts only.** |
 | `dsapi` | Official DeepSeek API, flash models only (HTTP, not a CLI) | Pay-per-token (cheap); **opt-in (not in default order)**, but also the automatic fallback of `deepseek` |
-| `gemini` | Google Gemini API (OpenAI-compatible endpoint, HTTP, not a CLI) | AI Studio free-tier key (`GEMINI_API_KEY` or `~/.gemini-api-key`); prompt-only; in the default order (last), and also the automatic fallback of `agy` |
-| `azure` | Azure OpenAI chat completions (HTTP, not a CLI) | Azure subscription key (`AZURE_OPENAI_KEY` or `~/.azure-openai-key`) plus endpoint (`AZURE_OPENAI_ENDPOINT` or `~/.azure-openai-endpoint`); `AZURE_REASONING_EFFORT` defaults to `high` (`none` omits it); in the default order (after `opencode`); one model, no chain; prompt-only |
-| `vertex` | Google Cloud Vertex AI OpenAI-compatible endpoint, location `global` (HTTP, not a CLI) | GCP service-account key file `~/.gcp-vertex-key.json` (env `VERTEX_KEY_FILE`; project via `VERTEX_PROJECT` or `project_id` in key file); model `<publisher>/<model>`, default `google/gemini-4-neon`; in the default order (`vertex:google/gemini-4-neon` and `vertex:zai-org/glm-5.2-maas`); one model per call, no chain; prompt-only |
+| `gemini` | Google Gemini API (OpenAI-compatible endpoint, HTTP, not a CLI) | AI Studio free-tier key (`GEMINI_API_KEY`, then `GEMINI_KEY_PATH`, then `~/.secrets/gemini-api-key` with `~/.gemini-api-key` as the fallback); prompt-only; in the default order (last), and also the automatic fallback of `agy` |
+| `azure` | Azure OpenAI chat completions (HTTP, not a CLI) | Azure subscription key (`AZURE_OPENAI_KEY` or `~/.secrets/azure-openai-key`, with `~/.azure-openai-key` as the fallback) plus endpoint (`AZURE_OPENAI_ENDPOINT` or `~/.azure-openai-endpoint`); `AZURE_REASONING_EFFORT` defaults to `high` (`none` omits it); in the default order (after `opencode`); one model, no chain; prompt-only |
+| `vertex` | Google Cloud Vertex AI OpenAI-compatible endpoint, location `global` (HTTP, not a CLI) | GCP service-account key file `~/.secrets/gcp-vertex-key.json` (fallback: `~/.gcp-vertex-key.json`; override: `VERTEX_KEY_FILE`; project via `VERTEX_PROJECT` or `project_id` in key file); model `<publisher>/<model>`, default `google/gemini-4-neon`; in the default order (`vertex:google/gemini-4-neon` and `vertex:zai-org/glm-5.2-maas`); one model per call, no chain; prompt-only |
 
 `agy` is opt-in because its Google AI Plus quota is small (no longer in the default order; opt in with `--order copilot,codex,deepseek,agy`)
 or the MCP `order` argument, ideally once per review.
@@ -31,7 +31,7 @@ Unlike the CLI engines, `deepseek`, `nim`, `openrouter`, `dsapi`, `azure`, `gemi
 
 ## `openrouter` (OpenRouter free models)
 
-Set up the key once: put it in `~/.openrouter-key` (restrict it: `chmod 600` on macOS/Linux; on Windows
+Set up the key once: put it in `~/.secrets/openrouter-key` (fallback: `~/.openrouter-key`; restrict it: `chmod 600` on macOS/Linux; on Windows
 `icacls <file> /inheritance:r /grant:r "%USERNAME%:(R,W)"`) or export `OPENROUTER_API_KEY`. The environment variable wins.
 No key means the engine is reported as `[failed] no key`; the other engines still answer.
 
@@ -57,11 +57,11 @@ Like `nim` and `deepseek`, it has no file access: the prompt must be self-contai
 
 ## `dsapi` (official DeepSeek API, flash only)
 
-Set up the key once: put it in `~/.deepseek-api-key` (restrict it: `chmod 600` on macOS/Linux; on Windows
+Set up the key once: put it in `~/.secrets/deepseek-api.txt` (fallback: `~/.deepseek-api-key`; restrict it: `chmod 600` on macOS/Linux; on Windows
 `icacls <file> /inheritance:r /grant:r "%USERNAME%:(R,W)"`) or export `DEEPSEEK_API_KEY`. The environment variable wins;
 the file may hold anything around the key, the first `sk-...` token is used. No key means `[failed] no key`; the other engines still answer.
 
-**OpenRouter credit first (2026-10-28).** When an OpenRouter key exists (`OPENROUTER_API_KEY` or `~/.openrouter-key`), `dsapi`
+**OpenRouter credit first (2026-10-28).** When an OpenRouter key exists (`OPENROUTER_API_KEY`, `OPENROUTER_KEY_PATH`, or `~/.secrets/openrouter-key` with `~/.openrouter-key` as the fallback), `dsapi`
 first calls `deepseek/deepseek-v4.1-flash` on OpenRouter (model pinned in code, request carries `provider.data_collection: "deny"`)
 and only then the official API. A 401/402/403 from OpenRouter (bad key, credit spent) is sticky for the rest of the process;
 a 429/5xx/network failure falls back for that one request. `DS_UPSTREAM=deepseek` forces the official API. Same rule as the
@@ -95,7 +95,7 @@ tool) for runs that can call dsapi. 300 is a soft alarm only: nothing is blocked
 
 ## `nim` (NVIDIA NIM)
 
-Set up the key once: put it in `~/.nvidia-nim-key` (restrict it: `chmod 600` on macOS/Linux; on
+Set up the key once: put it in `~/.secrets/nvidia-nim-key` (fallback: `~/.nvidia-nim-key`; restrict it: `chmod 600` on macOS/Linux; on
 Windows rely on your user-profile ACL) or export `NIM_API_KEY`. The environment variable wins.
 
 Order entries may be `engine` or `engine:model` (split on the first `:`, so model ids with `/` work).

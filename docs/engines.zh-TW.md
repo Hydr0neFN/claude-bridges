@@ -14,9 +14,9 @@
 | `openrouter` | OpenRouter 免費模型（HTTP，非 CLI） | Free（有速率限制）；列入預設順序（在 `nim` 之後），並帶有 5 個模型的備援鏈 |
 | `opencode` | 官方 OpenCode CLI（`opencode`，已登入 OpenCode Zen），使用其免費模型 | Free；列入預設順序（在 `openrouter` 之後），帶有 5 個模型的備援鏈（`OPENCODE_CHAIN` 可覆寫，`--opencode-model M` 從 M 開始）。在空的暫存目錄以唯讀的 `plan` agent 執行，prompt 走 stdin。**供應商可能會記錄或使用免費模型的內容：只送非機密的 prompt。** |
 | `dsapi` | DeepSeek 官方 API，僅限 flash 模型（HTTP，非 CLI） | 按量計費（便宜）；**選用（不在預設順序中）**，但同時是 `deepseek` 的自動備援 |
-| `gemini` | Google Gemini API（OpenAI 相容端點，HTTP，非 CLI） | Google AI Studio 免費方案金鑰（`GEMINI_API_KEY` 或 `~/.gemini-api-key`）；僅傳 prompt；列入預設順序（最後），同時是 `agy` 的自動備援 |
-| `azure` | Azure OpenAI 聊天補全（HTTP，非 CLI） | Azure 訂閱金鑰（`AZURE_OPENAI_KEY` 或 `~/.azure-openai-key`）加端點（`AZURE_OPENAI_ENDPOINT` 或 `~/.azure-openai-endpoint`）；`AZURE_REASONING_EFFORT` 預設為 `high`（`none` 則省略）；列入預設順序（在 `opencode` 之後）；單一模型、無備援鏈；僅傳 prompt |
-| `vertex` | Google Cloud Vertex AI OpenAI 相容端點，location `global`（HTTP，非 CLI） | GCP 服務帳號金鑰檔 `~/.gcp-vertex-key.json`（環境變數 `VERTEX_KEY_FILE`；專案由 `VERTEX_PROJECT` 或金鑰檔中的 `project_id` 取得）；模型格式 `<publisher>/<model>`，預設 `google/gemini-4-neon`；列入預設順序（`vertex:google/gemini-4-neon` 與 `vertex:zai-org/glm-5.2-maas`）；每次呼叫單一模型、無備援鏈；僅傳 prompt |
+| `gemini` | Google Gemini API（OpenAI 相容端點，HTTP，非 CLI） | Google AI Studio 免費方案金鑰（依序為 `GEMINI_API_KEY`、`GEMINI_KEY_PATH`、`~/.secrets/gemini-api-key`，備援為 `~/.gemini-api-key`）；僅傳 prompt；列入預設順序（最後），同時是 `agy` 的自動備援 |
+| `azure` | Azure OpenAI 聊天補全（HTTP，非 CLI） | Azure 訂閱金鑰（`AZURE_OPENAI_KEY` 或 `~/.secrets/azure-openai-key`，備援為 `~/.azure-openai-key`）加端點（`AZURE_OPENAI_ENDPOINT` 或 `~/.azure-openai-endpoint`）；`AZURE_REASONING_EFFORT` 預設為 `high`（`none` 則省略）；列入預設順序（在 `opencode` 之後）；單一模型、無備援鏈；僅傳 prompt |
+| `vertex` | Google Cloud Vertex AI OpenAI 相容端點，location `global`（HTTP，非 CLI） | GCP 服務帳號金鑰檔 `~/.secrets/gcp-vertex-key.json`（備援為 `~/.gcp-vertex-key.json`；可用 `VERTEX_KEY_FILE` 覆寫；專案由 `VERTEX_PROJECT` 或金鑰檔中的 `project_id` 取得）；模型格式 `<publisher>/<model>`，預設 `google/gemini-4-neon`；列入預設順序（`vertex:google/gemini-4-neon` 與 `vertex:zai-org/glm-5.2-maas`）；每次呼叫單一模型、無備援鏈；僅傳 prompt |
 
 `agy` 採選用制，因為它的 Google AI Plus 配額很少（已不再列入預設順序；請以 `--order copilot,codex,deepseek,agy`
 或 MCP 的 `order` 引數加入，建議每次審查只呼叫一次）。
@@ -30,7 +30,7 @@
 
 ## `openrouter`（OpenRouter 免費模型）
 
-金鑰只需設定一次：放進 `~/.openrouter-key`（請限制權限：macOS/Linux 使用 `chmod 600`；Windows 使用
+金鑰只需設定一次：放進 `~/.secrets/openrouter-key`（備援為 `~/.openrouter-key`；請限制權限：macOS/Linux 使用 `chmod 600`；Windows 使用
 `icacls <file> /inheritance:r /grant:r "%USERNAME%:(R,W)"`）或匯出 `OPENROUTER_API_KEY`。環境變數優先。
 沒有金鑰時，該引擎會回報 `[failed] no key`，其他引擎仍會照常回答。
 
@@ -54,11 +54,11 @@
 
 ## `dsapi`（DeepSeek 官方 API，僅限 flash）
 
-金鑰只需設定一次：放進 `~/.deepseek-api-key`（請限制權限：macOS/Linux 使用 `chmod 600`；Windows 使用
+金鑰只需設定一次：放進 `~/.secrets/deepseek-api.txt`（備援為 `~/.deepseek-api-key`；請限制權限：macOS/Linux 使用 `chmod 600`；Windows 使用
 `icacls <file> /inheritance:r /grant:r "%USERNAME%:(R,W)"`）或匯出 `DEEPSEEK_API_KEY`。環境變數優先；
 檔案內容可含其他文字，取第一個 `sk-...` 字串。沒有金鑰時回報 `[failed] no key`，其他引擎仍會照常回答。
 
-**OpenRouter 額度優先（2026-10-28）。** 有 OpenRouter 金鑰時（`OPENROUTER_API_KEY` 或 `~/.openrouter-key`），`dsapi`
+**OpenRouter 額度優先（2026-10-28）。** 有 OpenRouter 金鑰時（`OPENROUTER_API_KEY`、`OPENROUTER_KEY_PATH` 或 `~/.secrets/openrouter-key`，備援為 `~/.openrouter-key`），`dsapi`
 先呼叫 OpenRouter 上的 `deepseek/deepseek-v4.1-flash`（模型在程式中固定，請求帶 `provider.data_collection: "deny"`），
 之後才用官方 API。OpenRouter 回 401/402/403（金鑰錯誤、額度用完）時，本程序其餘時間都改走官方 API；429/5xx/網路錯誤只
 讓該次請求回退。`DS_UPSTREAM=deepseek` 強制走官方 API。規則與 DS worker 用的金鑰 proxy（`~/.claude/bin/ds-keyproxy.py`）相同。
@@ -89,7 +89,7 @@ proxy 正常回答時完全不變；proxy 回 4xx 或指定了 `deepseek:<model>
 
 ## `nim`（NVIDIA NIM）
 
-金鑰只需設定一次：放進 `~/.nvidia-nim-key`（請限制權限：macOS/Linux 使用 `chmod 600`；
+金鑰只需設定一次：放進 `~/.secrets/nvidia-nim-key`（備援為 `~/.nvidia-nim-key`；請限制權限：macOS/Linux 使用 `chmod 600`；
 Windows 則依賴使用者設定檔的 ACL），或設定環境變數 `NIM_API_KEY`（環境變數優先）。
 
 順序中的項目可寫成 `engine` 或 `engine:model`（只以第一個 `:` 切分，因此含 `/` 的模型 ID 可正常使用）。
