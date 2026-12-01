@@ -55,6 +55,34 @@ test("resolveDsapiKey: env > file (first sk- token) > missing", () => {
   assert.equal(resolveDsapiKey({ env: {}, home: "/h", readFile: () => "no token in here\n" }), "");
 });
 
+{
+  const home = "/h";
+  const secrets = path.join(home, ".secrets", "deepseek-api.txt");
+  const legacy = path.join(home, ".deepseek-api-key");
+  const custom = "/custom/key";
+  const files = { [secrets]: FAKE_KEY, [legacy]: `${FAKE_KEY}-old`, [custom]: `${FAKE_KEY}-c` };
+  for (const [name, env, overrides, expected, reads] of [
+    ["env key skips both home files", { DEEPSEEK_API_KEY: " from-env " }, {}, "from-env", []],
+    ["custom path skips both home files", { DSAPI_KEY_PATH: custom }, {}, files[custom], [custom]],
+    ["missing custom path skips both home files", { DSAPI_KEY_PATH: custom }, { [custom]: undefined }, "", [custom]],
+    ["secrets file wins over legacy file", {}, {}, files[secrets], [secrets]],
+    ["missing secrets file falls back to legacy file", {}, { [secrets]: undefined }, files[legacy], [secrets, legacy]],
+    ["tokenless secrets file skips legacy file", {}, { [secrets]: "no token here" }, "", [secrets]],
+  ]) {
+    test(`resolveDsapiKey: ${name}`, () => {
+      const calls = [];
+      const contents = { ...files, ...overrides };
+      const readFile = (p) => {
+        calls.push(p);
+        if (contents[p] !== undefined) return contents[p];
+        throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+      };
+      assert.equal(resolveDsapiKey({ env, home, readFile }), expected);
+      assert.deepEqual(calls, reads);
+    });
+  }
+}
+
 test("dsapi: sends the documented request to the official API and returns the answer", async () => {
   const f = fakeFetch([ok({ content: " ok " })]);
   const r = await run(f);
