@@ -7,7 +7,8 @@ import { parseOrder, parseOrderDetailed, parseArgs } from "../lib/args.js";
 import { withLocks, readLocks } from "../lib/locks.js";
 import {
   ENGINES, MODEL_ENGINES, DEFAULT_GEMINI_MODEL, GEMINI_CHAIN, GEMINI_ATTEMPT_TIMEOUT_SEC, GEMINI_MAX_ATTEMPTS,
-  resolveGeminiKey, geminiModels, geminiChain, geminiTimeoutSec, redact, runSpec, withGeminiFallback, parseSpec,
+  resolveGeminiKey, resolveGeminiKey2, resolveGeminiKeys, geminiModels, geminiChain, geminiTimeoutSec, redact, runSpec,
+  withGeminiFallback, parseSpec,
 } from "../lib/engines.js";
 
 // Built at runtime so no key-shaped literal lands in the repo.
@@ -31,7 +32,9 @@ function fakeFetch(responses) {
 }
 const called = (f) => f.calls.map((c) => c.body.model);
 
-const env = { GEMINI_API_KEY: FAKE_KEY };
+// GEMINI_KEY2_PATH points nowhere so a real ~/.secrets/gemini-api-key-2 never leaks into single-key tests.
+const env = { GEMINI_API_KEY: FAKE_KEY, GEMINI_KEY2_PATH: path.join(os.tmpdir(), "cb-no-such-gemini-key-2") };
+const twoKeys = { ...env, GEMINI_API_KEY_2: ALT_KEY };
 const run = (fetchImpl, extra = {}) => ENGINES.gemini({ prompt: "hi", env, fetchImpl, ...extra });
 const missingKey = () => {
   throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
@@ -79,6 +82,30 @@ for (const [name, env, content, expected, reads] of [
   });
 }
 
+test("resolveGeminiKey2: env > custom path only > secrets file only", () => {
+  const secrets2 = path.join(home, ".secrets", "gemini-api-key-2");
+  const legacy2 = path.join(home, ".gemini-api-key-2");
+  const files = { [secrets2]: `# key\n${ALT_KEY}\n${FAKE_KEY}`, [custom]: FAKE_KEY, [legacy2]: FAKE_KEY };
+  const reads = [];
+  const readFile = (p) => (reads.push(p), files[p] ?? missingKey());
+  const resolve = (env) => resolveGeminiKey2({ env, home, readFile });
+  assert.equal(resolve({ GEMINI_API_KEY_2: " from-env ", GEMINI_KEY2_PATH: custom }), "from-env");
+  assert.equal(resolve({ GEMINI_KEY2_PATH: custom }), FAKE_KEY);
+  assert.equal(resolve({ GEMINI_KEY2_PATH: "/missing" }), "");
+  assert.equal(resolve({ GEMINI_API_KEY_2: " " }), ALT_KEY);
+  delete files[secrets2];
+  assert.equal(resolve({}), "");
+  assert.deepEqual(reads, [custom, "/missing", secrets2, secrets2]);
+});
+
+test("resolveGeminiKeys: preserves order and drops missing or duplicate keys", () => {
+  const resolve = (env) => resolveGeminiKeys({ env, home, readFile: missingKey });
+  assert.deepEqual(resolve(twoKeys), [FAKE_KEY, ALT_KEY]);
+  assert.deepEqual(resolve({ GEMINI_API_KEY_2: ALT_KEY }), [ALT_KEY]);
+  assert.deepEqual(resolve({ ...env, GEMINI_API_KEY_2: FAKE_KEY }), [FAKE_KEY]);
+  assert.deepEqual(resolve({}), []);
+});
+
 test("gemini: sends the documented request and returns the answer, labelled with the model", async () => {
   const f = fakeFetch([ok({ content: " ok " })]);
   const r = await run(f);
@@ -105,7 +132,7 @@ test("gemini: missing key -> failed result 'no key', no request", async () => {
   const r = await ENGINES.gemini({ prompt: "hi", env: {}, home: "/nowhere", readFile: missingKey, fetchImpl: f });
   assert.equal(r.ok, false);
   assert.equal(r.engine, `gemini:${DEFAULT_GEMINI_MODEL}`);
-  assert.equal(r.reason, "no key (env GEMINI_API_KEY or ~/.secrets/gemini-api-key or ~/.gemini-api-key)");
+  assert.equal(r.reason, "no key (env GEMINI_API_KEY or ~/.secrets/gemini-api-key or ~/.gemini-api-key; second key: GEMINI_API_KEY_2 or ~/.secrets/gemini-api-key-2)");
   assert.equal(f.calls.length, 0);
 });
 
@@ -114,6 +141,69 @@ test("gemini: 429 on the first model steps to the second", async () => {
   const r = await run(f);
   assert.deepEqual(called(f), [M1, M2]);
   assert.deepEqual(r, { engine: `gemini:${M2}`, ok: true, body: "second" });
+});
+
+for (const code of [401, 403, 429]) {
+  for (const [name, reject] of [
+    [`HTTP ${code}`, status(code)],
+    [`error ${code} in HTTP 200`, status(200, JSON.stringify({ error: { code, message: "denied" } }))],
+  ]) {
+    test(`gemini: ${name} tries the second key on the same model`, async () => {
+      const f = fakeFetch([reject, ok({ content: "second key" })]);
+      const r = await run(f, { env: twoKeys });
+      assert.deepEqual(called(f), [M1, M1]);
+      assert.deepEqual(f.calls.map((c) => c.init.headers.Authorization), [`Bearer ${FAKE_KEY}`, `Bearer ${ALT_KEY}`]);
+      assert.deepEqual(r, { engine: `gemini:${M1}`, ok: true, body: "second key", key: 2 });
+    });
+  }
+}
+
+test("gemini: 429 on both keys steps to the second model with the first key", async () => {
+  const f = fakeFetch([status(429), status(429), ok({ content: "second model" })]);
+  const r = await run(f, { env: twoKeys });
+  assert.deepEqual(called(f), [M1, M1, M2]);
+  assert.equal(f.calls[2].init.headers.Authorization, `Bearer ${FAKE_KEY}`);
+  assert.deepEqual(r, { engine: `gemini:${M2}`, ok: true, body: "second model" });
+});
+
+for (const code of [401, 403, 429]) {
+  test(`gemini: ${code} on the first key retries the same model with the second key`, async () => {
+    const f = fakeFetch([status(code), ok({ content: "from key 2" })]);
+    const r = await run(f, { env: twoKeys });
+    assert.deepEqual(called(f), [M1, M1]);
+    assert.equal(f.calls[0].init.headers.Authorization, `Bearer ${FAKE_KEY}`);
+    assert.equal(f.calls[1].init.headers.Authorization, `Bearer ${ALT_KEY}`);
+    assert.deepEqual(r, { engine: `gemini:${M1}`, ok: true, body: "from key 2", key: 2 });
+  });
+}
+
+for (const [code, keys] of [[500, twoKeys], [429, env]]) {
+  test(`gemini: ${code} with ${keys === twoKeys ? "two keys" : "one key"} steps on without a key retry`, async () => {
+    const f = fakeFetch([status(code), ok({ content: "second model" })]);
+    const r = await run(f, { env: keys, readFile: missingKey });
+    assert.deepEqual(called(f), [M1, M2]);
+    assert.ok(f.calls.every((c) => c.init.headers.Authorization === `Bearer ${FAKE_KEY}`));
+    assert.deepEqual(r, { engine: `gemini:${M2}`, ok: true, body: "second model" });
+  });
+}
+
+test("gemini: redacts both keys from failures and answers on either key", async () => {
+  // Non-token-shaped env keys exercise exact redaction, not the generic key pattern.
+  const first = "test-first-secret";
+  const second = "test-second-secret";
+  const echo = `echo ${first} and ${second}`;
+  const opts = { env: { GEMINI_API_KEY: first, GEMINI_API_KEY_2: second }, model: "gemini-custom", explicit: true };
+  const f = fakeFetch([status(429, echo), status(403, echo)]);
+  const failed = await run(f, opts);
+  assert.deepEqual(called(f), [opts.model, opts.model]);
+  assert.deepEqual(failed, {
+    engine: `gemini:${opts.model}`, ok: false,
+    reason: "key1: rate-limited (HTTP 429: echo *** and ***); key2: HTTP 403: echo *** and ***",
+  });
+  for (const responses of [[ok({ content: echo })], [status(429, echo), ok({ content: echo })]]) {
+    const answered = await run(fakeFetch(responses), opts);
+    assert.equal(answered.body, "echo *** and ***");
+  }
 });
 
 test("gemini: 5xx, 404, empty content and timeouts also step on; 410 included", async () => {
@@ -222,6 +312,17 @@ test("agy -> gemini: agy fails and a Gemini key resolves, so gemini answers unde
   const r = await runWithAgy({ file: tmpFile(), now: () => NOW })("agy", { prompt: "hi", cwd: ".", env, fetchImpl: f });
   assert.deepEqual(r, { engine: `agy->gemini:${M1}`, ok: true, body: "from gemini" });
   assert.deepEqual(called(f), [M1]);
+});
+
+test("agy -> gemini: the second key alone enables fallback", async () => {
+  const f = fakeFetch([ok({ content: "from gemini" })]);
+  const wrapped = withGeminiFallback((spec, base) => spec === "agy"
+    ? { engine: "agy", ok: false, reason: AGY_QUOTA }
+    : runSpec(spec, base));
+  const r = await wrapped("agy", { prompt: "hi", cwd: ".", env: { GEMINI_API_KEY_2: ALT_KEY }, readFile: missingKey, fetchImpl: f });
+  assert.deepEqual(r, { engine: `agy->gemini:${M1}`, ok: true, body: "from gemini" });
+  assert.deepEqual(called(f), [M1]);
+  assert.equal(f.calls[0].init.headers.Authorization, `Bearer ${ALT_KEY}`);
 });
 
 test("agy -> gemini: both failing gives ONE failure listing both reasons", async () => {
