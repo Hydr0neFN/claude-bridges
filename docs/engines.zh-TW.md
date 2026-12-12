@@ -24,7 +24,7 @@
 
 `deepseek` 已列入預設的 `CONSULT_ORDER`（排在最後，因此在 `first` 模式下僅作為備援）。它需要 `deeperseeker` proxy
 在 `127.0.0.1:4000` 運作；若 proxy 未啟動或沒有金鑰，會自動改走官方 API（`dsapi`，僅限 flash，標示 `deepseek->dsapi`，見下），若也沒有金鑰則軟性失敗，其他引擎仍會照常回答。
-`nim` 也已列入預設順序（預設為 `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini`），並帶有 4 個模型的備援鏈（`nvidia/nemotron-3-ultra-550b-a55b` -> `minimaxai/minimax-m3.1-flash` -> `nvidia/nemotron-3.5-super-vl-120b-a12b` -> `z-ai/glm-5.3-flash`，可用 `NIM_CHAIN` 覆寫；每步最多 120 秒，整條鏈受 `NIM_TIMEOUT` 限制，上限 600 秒）；明確寫 `nim:<其他模型>` 時只跑該模型、不走備援鏈。`openrouter` 自 2026-10-27 起同樣列入預設順序，預設模型 `baidu/ernie-5.5-flash-preview:free` 與 `nim` 不同家族（兩條備援鏈的模型家族完全不重疊，由測試保證），兩者算作獨立的聲音；要排除它請明確指定 `--order`（例如 `--order copilot,codex,deepseek`）。`dsapi` 也是選用制（`--order copilot,codex,deepseek,dsapi`），且 `deepseek` 會自動備援到它（見下）。
+`nim` 也已列入預設順序（預設為 `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini`），並帶有 4 個模型的備援鏈（`nvidia/nemotron-3-ultra-550b-a55b` -> `minimaxai/minimax-m3.1-flash` -> `nvidia/nemotron-3.5-super-vl-120b-a12b` -> `z-ai/glm-5.3-flash`，可用 `NIM_CHAIN` 覆寫；每步最多 120 秒，整條鏈受 `NIM_TIMEOUT` 限制，上限 600 秒）；明確寫 `nim:<其他模型>` 時只跑該模型、不走備援鏈。`openrouter` 自 2026-10-27 起同樣列入預設順序，預設模型 `meta/muse-ember-1.1:free` 與 `nim` 不同家族（兩條備援鏈的模型家族完全不重疊，由測試保證），兩者算作獨立的聲音；要排除它請明確指定 `--order`（例如 `--order copilot,codex,deepseek`）。`dsapi` 也是選用制（`--order copilot,codex,deepseek,dsapi`），且 `deepseek` 會自動備援到它（見下）。
 與其他 CLI 引擎不同，`deepseek`、`nim`、`openrouter`、`dsapi`、`azure`、`gemini` 與 `vertex` 沒有 cwd、shell 或檔案存取權限 ——
 只看得到 prompt 文字本身，因此送給它們的 prompt 必須自帶完整脈絡。
 
@@ -34,10 +34,10 @@
 `icacls <file> /inheritance:r /grant:r "%USERNAME%:(R,W)"`）或匯出 `OPENROUTER_API_KEY`。環境變數優先。
 沒有金鑰時，該引擎會回報 `[failed] no key`，其他引擎仍會照常回答。
 
-請求送往 `https://openrouter.ai/api/v1/chat/completions`（`max_tokens` 1500）。
+請求送往 `https://openrouter.ai/api/v1/chat/completions`（`max_tokens` 8192）。
 免費模型有速率限制，因此裸 `openrouter`（以及由 `--openrouter-model` / `OPENROUTER_MODEL` 指定的模型，或 `openrouter:<該預設模型>`）會依備援鏈往下試，
 由指定的模型開始（最多 5 次；可用 `OPENROUTER_CHAIN=a/x:free,b/y:free` 覆寫）：
-`baidu/ernie-5.5-flash-preview:free` -> `dots-studio/dots-3-note-preview:free` -> `cohere/north-mini-code:free` -> `recursive/flint-v1.0:free` -> `liquid/lfm-3-1.7b:free`。
+`meta/muse-ember-1.1:free` -> `recursive/flint-v1.1:free` -> `liquid/lfm-3-1.7b:free`（2026-12-12 時只剩這 3 個免費模型能用）。
 遇到 404、410、429、5xx（含 HTTP 200 內夾帶的同類錯誤）、400「not a valid model ID」（模型已下架）、逾時、網路錯誤、空回覆或只含推理過程的回覆時換下一個；
 其他錯誤（401 金鑰無效、402 無額度、其他 400）會立即結束備援鏈。開頭的 `<think>...</think>` 區塊會被移除。
 結果會標示為實際回答的模型（`openrouter:<model>`）；若全部失敗，失敗訊息會列出各模型與原因（429 顯示為 `rate-limited`）。
@@ -45,12 +45,13 @@
 時間預算：每步最多 60 秒（`OPENROUTER_ATTEMPT_TIMEOUT_SEC`），整條鏈受 `OPENROUTER_TIMEOUT` 限制（預設 300 秒 = 5 x 60，上限 600 秒）；剩餘不足 15 秒的後續步驟會被略過。
 2026-10-27 實測，這些免費模型回答一個小型 code review 提示約 2-21 秒。
 此鏈與 `nim` 鏈沒有任何共同的模型家族（由測試保證）。刻意排除：`thinkingmachines/inkling[-small]:free`（403，僅限 agentic harness）、
-`google/gemma-4-*:free` 與 `xingchen-agi/xing4.0-29b-a4b:free`（探測時每次都被上游 429）、`nvidia/nemotron-*:free`（與 `nim` 鏈同家族）。
+`google/gemma-4-*:free` 與 `xingchen-agi/xing4.0-29b-a4b:free`（探測時每次都被上游 429）、`nvidia/nemotron-*:free`（與 `nim` 鏈同家族）、`scaledown/toolcall:free`（只會回傳工具呼叫）。
 模型優先順序：順序中的 `openrouter:<model>`，其次 `--openrouter-model`，再其次 `OPENROUTER_MODEL`，最後是內建預設值。
 與 `nim`、`deepseek` 一樣沒有檔案存取權限：prompt 必須自帶完整脈絡。
 
 `poolside/laguna-s-2.1:free`（舊預設值）與 `liquid/lfm-2.5-2.6b:free` 已經不在鏈上。
-`lib/engines.js` 現在用的是 `baidu/ernie-5.5-flash-preview:free` 與 `liquid/lfm-3-1.7b:free`，程式註解也寫明舊預設值已經下架（404，沒有供應商）。
+2026-12-12 檢查時，鏈上 5 個模型有 4 個已經下架（404）：`baidu/ernie-5.5-flash-preview:free`（現在只有付費版）、
+`dots-studio/dots-3-note-preview:free`、`cohere/north-mini-code:free`、`recursive/flint-v1.0:free`。現在這條鏈從 `meta/muse-ember-1.1:free` 開始。
 
 ## `dsapi`（DeepSeek 官方 API，僅限 flash）
 

@@ -16,11 +16,11 @@ test("family(): vendor prefix and name stem", () => {
   assert.deepEqual(family("z-ai/glm-5.3-flash"), { vendor: "z-ai", stem: "glm" });
 });
 
-test("default chains: nim has 4 models and openrouter has 5, led by their engine default", () => {
+test("default chains: nim has 4 models and openrouter has 3, led by their engine default", () => {
   assert.equal(NIM_CHAIN.length, 4);
-  assert.equal(OPENROUTER_CHAIN.length, 5);
+  assert.equal(OPENROUTER_CHAIN.length, 3);
   assert.equal(NIM_CHAIN[0], DEFAULT_NIM_MODEL);
-  assert.equal(OPENROUTER_CHAIN[0], "baidu/ernie-5.5-flash-preview:free");
+  assert.equal(OPENROUTER_CHAIN[0], "meta/muse-ember-1.1:free");
   assert.equal(OPENROUTER_CHAIN[0], DEFAULT_OPENROUTER_MODEL);
 });
 

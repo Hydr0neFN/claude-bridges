@@ -25,7 +25,7 @@ Its primary model is `AGY_CONSULT_MODEL` (default `gemini-4-neon-high`) with `AG
 `deepseek` is in the default `CONSULT_ORDER` (last, so in mode `first` it is only a fallback). It needs the
 `deeperseeker` proxy on `127.0.0.1:4000`; if the proxy is down or has no key, it falls back to the official API (`dsapi`, flash only, label `deepseek->dsapi`; see below), or fails soft
 if that has no key either, and the other engines still answer. `nim` is in the default order too (so the default panel is `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini`); it walks a fallback chain, see below.
-`openrouter` is in the default order too (since 2026-10-27, so the default panel is `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini`). Its default model (`baidu/ernie-5.5-flash-preview:free`) is a different family from `nim`'s, so the two count as separate voices. Drop it with an explicit `--order` (e.g. `--order copilot,codex,deepseek`).
+`openrouter` is in the default order too (since 2026-10-27, so the default panel is `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini`). Its default model (`meta/muse-ember-1.1:free`) is a different family from `nim`'s, so the two count as separate voices. Drop it with an explicit `--order` (e.g. `--order copilot,codex,deepseek`).
 `dsapi` is opt-in as well (`--order copilot,codex,deepseek,dsapi`), and `deepseek` falls back to it on its own (see below).
 Unlike the CLI engines, `deepseek`, `nim`, `openrouter`, `dsapi`, `azure`, `gemini` and `vertex` get no cwd, shell or file access — they only ever see the prompt text, so give them self-contained prompts.
 
@@ -35,11 +35,11 @@ Set up the key once: put it in `~/.secrets/openrouter-key` (fallback: `~/.openro
 `icacls <file> /inheritance:r /grant:r "%USERNAME%:(R,W)"`) or export `OPENROUTER_API_KEY`. The environment variable wins.
 No key means the engine is reported as `[failed] no key`; the other engines still answer.
 
-Requests go to `https://openrouter.ai/api/v1/chat/completions` (`max_tokens` 1500).
+Requests go to `https://openrouter.ai/api/v1/chat/completions` (`max_tokens` 8192).
 Free models are rate-limited, so a bare `openrouter` (and a model set by `--openrouter-model` / `OPENROUTER_MODEL`, or
 `openrouter:<that default>`) walks a fallback chain, starting with the requested model (5 attempts at most; override the list with
-`OPENROUTER_CHAIN=a/x:free,b/y:free`): `baidu/ernie-5.5-flash-preview:free` -> `dots-studio/dots-3-note-preview:free` -> `cohere/north-mini-code:free` ->
-`recursive/flint-v1.0:free` -> `liquid/lfm-3-1.7b:free`. It steps past 404, 410, 429, 5xx (also a 200 carrying such an error),
+`OPENROUTER_CHAIN=a/x:free,b/y:free`): `meta/muse-ember-1.1:free` -> `recursive/flint-v1.1:free` ->
+`liquid/lfm-3-1.7b:free` (only these 3 free models were usable on 2026-12-12). It steps past 404, 410, 429, 5xx (also a 200 carrying such an error),
 a 400 "not a valid model ID" (delisted model), timeouts, network errors, empty answers and reasoning-only answers; any other error
 (401 bad key, 402 no credit, other 400) ends the chain at once. A leading `<think>...</think>` block is stripped. The result is labelled
 with the model that answered (`openrouter:<model>`); if every attempt fails, the failure lists each model and why (a 429 shows as
@@ -48,12 +48,13 @@ Time budget: 60 s per attempt (`OPENROUTER_ATTEMPT_TIMEOUT_SEC`), whole chain wi
 a later step with less than 15 s left is skipped. The free models answered a small code-review prompt in 2-21 s on 2026-10-27.
 No model family appears in both this chain and the `nim` chain (a test enforces it), so the two engines are never the same voice. Left
 out: `thinkingmachines/inkling[-small]:free` (403, agentic harnesses only), `google/gemma-4-*:free` and `xingchen-agi/xing4.0-29b-a4b:free`
-(429 upstream on every call of the probe), the `nvidia/nemotron-*:free` models (same family as the `nim` chain).
+(429 upstream on every call of the probe), the `nvidia/nemotron-*:free` models (same family as the `nim` chain), `scaledown/toolcall:free` (answers only with a tool call).
 Model precedence: `openrouter:<model>` in the order, then `--openrouter-model`, then `OPENROUTER_MODEL`, then the default.
 Like `nim` and `deepseek`, it has no file access: the prompt must be self-contained.
 
 `poolside/laguna-s-2.1:free` (the old default) and `liquid/lfm-2.5-2.6b:free` are no longer in the chain.
-`lib/engines.js` uses `baidu/ernie-5.5-flash-preview:free` and `liquid/lfm-3-1.7b:free`, and its comment says the old default is gone (404, no provider).
+On 2026-12-12 four of the five chain models were gone (404): `baidu/ernie-5.5-flash-preview:free` (paid only now),
+`dots-studio/dots-3-note-preview:free`, `cohere/north-mini-code:free` and `recursive/flint-v1.0:free`. The chain now starts at `meta/muse-ember-1.1:free`.
 
 ## `dsapi` (official DeepSeek API, flash only)
 

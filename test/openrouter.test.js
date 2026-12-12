@@ -11,7 +11,10 @@ import {
 
 // Built at runtime so no key-shaped literal lands in the repo.
 const FAKE_KEY = "sk-or-" + "v1-" + "x".repeat(20);
-const [M1, M2, M3, M4, M5] = OPENROUTER_CHAIN;
+// Chain mechanics run on a fixed 5-model chain (env OPENROUTER_CHAIN), so these tests do not depend on how many free
+// models the built-in chain holds today. The first one is the engine default, as in the built-in chain.
+const TEST_CHAIN = [DEFAULT_OPENROUTER_MODEL, "t2/model-b:free", "t3/model-c:free", "t4/model-d:free", "t5/model-e:free"];
+const [M1, M2, M3, M4, M5] = TEST_CHAIN;
 
 const reply = (message, finish_reason = "stop") => ({ choices: [{ message, finish_reason }] });
 const ok = (message) => () => new Response(JSON.stringify(reply(message)), { status: 200 });
@@ -27,7 +30,7 @@ function fakeFetch(responses) {
   fn.calls = calls;
   return fn;
 }
-const env = { OPENROUTER_API_KEY: FAKE_KEY };
+const env = { OPENROUTER_API_KEY: FAKE_KEY, OPENROUTER_CHAIN: TEST_CHAIN.join(",") };
 const run = (fetchImpl, extra = {}) => ENGINES.openrouter({ prompt: "hi", env, fetchImpl, ...extra });
 
 const NOW = 1_700_000_000;
@@ -145,7 +148,7 @@ test("openrouter: all five fail -> one failure naming each model, 429 as rate-li
   assert.equal(r.ok, false);
   assert.equal(r.engine, `openrouter:${M1}`);
   assert.match(r.reason, /rate-limited/);
-  for (const m of OPENROUTER_CHAIN) assert.ok(r.reason.includes(m), m);
+  for (const m of TEST_CHAIN) assert.ok(r.reason.includes(m), m);
 });
 
 test("openrouter: a 200 carrying an error object is handled like its HTTP status", async () => {
@@ -249,9 +252,9 @@ test("openrouter: the key never appears in a failure reason or an echoed answer"
 
 test("openrouter: model precedence is spec model > OPENROUTER_MODEL env > default; chain follows with no repeats", async () => {
   const custom = "vendor/custom:free";
-  assert.deepEqual(openRouterModels(custom), [custom, M1, M2, M3, M4]);
-  assert.deepEqual(openRouterModels(M2), [M2, M1, M3, M4, M5]);
-  assert.deepEqual(openRouterModels(M1), [M1, M2, M3, M4, M5]);
+  assert.deepEqual(openRouterModels(custom, env), [custom, M1, M2, M3, M4]);
+  assert.deepEqual(openRouterModels(M2, env), [M2, M1, M3, M4, M5]);
+  assert.deepEqual(openRouterModels(M1, env), [M1, M2, M3, M4, M5]);
   const fromEnv = fakeFetch([ok({ content: "x" })]);
   await ENGINES.openrouter({ prompt: "p", env: { ...env, OPENROUTER_MODEL: "env/model:free" }, fetchImpl: fromEnv });
   assert.equal(fromEnv.calls[0].body.model, "env/model:free");
@@ -269,10 +272,10 @@ test("runSpec: openrouter:<model> is routed with its model", async () => {
 
 const called = (f) => f.calls.map((c) => c.body.model);
 
-test("openrouter chain: built-in chain is 5 distinct :free models led by the default", () => {
-  assert.equal(OPENROUTER_CHAIN.length, 5);
-  assert.equal(new Set(OPENROUTER_CHAIN).size, 5);
-  assert.equal(M1, DEFAULT_OPENROUTER_MODEL);
+test("openrouter chain: built-in chain is 2..max distinct :free models led by the default", () => {
+  assert.ok(OPENROUTER_CHAIN.length >= 2 && OPENROUTER_CHAIN.length <= OPENROUTER_MAX_ATTEMPTS, String(OPENROUTER_CHAIN.length));
+  assert.equal(new Set(OPENROUTER_CHAIN).size, OPENROUTER_CHAIN.length);
+  assert.equal(OPENROUTER_CHAIN[0], DEFAULT_OPENROUTER_MODEL);
   assert.ok(OPENROUTER_CHAIN.every((m) => m.endsWith(":free")));
 });
 
@@ -372,7 +375,7 @@ test("openrouter chain budget: 60 s per step, five steps fit the 300 s default, 
 
 test("parseOrder: openrouter and openrouter:<model> entries", () => {
   assert.deepEqual(parseOrder("copilot,codex,deepseek,openrouter"), ["copilot", "codex", "deepseek", "openrouter"]);
-  assert.deepEqual(parseOrder("openrouter:cohere/north-mini-code:free,codex"), ["openrouter:cohere/north-mini-code:free", "codex"]);
+  assert.deepEqual(parseOrder("openrouter:recursive/flint-v1.1:free,codex"), ["openrouter:recursive/flint-v1.1:free", "codex"]);
   assert.deepEqual(parseOrderDetailed("openrouter:").dropped, ["openrouter:"]);
 });
 
