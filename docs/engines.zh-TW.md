@@ -16,11 +16,11 @@
 | `dsapi` | DeepSeek 官方 API，僅限 flash 模型（HTTP，非 CLI） | 按量計費（便宜）；**選用（不在預設順序中）**，但同時是 `deepseek` 的自動備援 |
 | `gemini` | Google Gemini API（OpenAI 相容端點，HTTP，非 CLI） | Google AI Studio 免費方案金鑰（依序找 `GEMINI_API_KEY`、`GEMINI_KEY_PATH`、`~/.secrets/gemini-api-key`，找不到再用 `~/.gemini-api-key`）；也可以另外放第二把金鑰（依序找 `GEMINI_API_KEY_2`、`GEMINI_KEY2_PATH`、`~/.secrets/gemini-api-key-2`），第一把回 401/403/429 時，改用第二把重試同一個模型；僅傳 prompt；列入預設順序（最後），同時是 `agy` 的自動備援 |
 | `azure` | Azure OpenAI 聊天補全（HTTP，非 CLI） | Azure 訂閱金鑰（`AZURE_OPENAI_KEY` 或 `~/.secrets/azure-openai-key`，備援為 `~/.azure-openai-key`）加端點（`AZURE_OPENAI_ENDPOINT` 或 `~/.azure-openai-endpoint`）；`AZURE_REASONING_EFFORT` 預設為 `high`（`none` 則省略）；列入預設順序（在 `opencode` 之後）；單一模型、無備援鏈；僅傳 prompt |
-| `vertex` | Google Cloud Vertex AI OpenAI 相容端點，location `global`（HTTP，非 CLI） | GCP 服務帳號金鑰檔 `~/.secrets/gcp-vertex-key.json`（備援為 `~/.gcp-vertex-key.json`；可用 `VERTEX_KEY_FILE` 覆寫；專案由 `VERTEX_PROJECT` 或金鑰檔中的 `project_id` 取得）；模型格式 `<publisher>/<model>`，預設 `google/gemini-4-neon`；列入預設順序（`vertex:google/gemini-4-neon` 與 `vertex:zai-org/glm-5.2-maas`）；每次呼叫單一模型、無備援鏈；僅傳 prompt |
+| `vertex` | Google Cloud Vertex AI OpenAI 相容端點，location `global`（HTTP，非 CLI） | GCP 服務帳號金鑰檔 `~/.secrets/gcp-vertex-key.json`（備援為 `~/.gcp-vertex-key.json`；可用 `VERTEX_KEY_FILE` 覆寫；專案由 `VERTEX_PROJECT` 或金鑰檔中的 `project_id` 取得）；模型格式 `<publisher>/<model>`，預設 `google/gemini-helium`；列入預設順序（`vertex:google/gemini-helium` 與 `vertex:zai-org/glm-5.2-maas`）；每次呼叫單一模型、無備援鏈；僅傳 prompt |
 
 `agy` 採選用制，因為它的 Google AI Plus 配額很少（已不再列入預設順序；請以 `--order copilot,codex,deepseek,agy`
 或 MCP 的 `order` 引數加入，建議每次審查只呼叫一次）。
-主模型為 `AGY_CONSULT_MODEL`（預設 `gemini-4-neon-high`），備援模型為 `AGY_FALLBACK_MODEL`（預設 `""`，不備援：agy 的 Gemini 模型連 Argon 在內都共用同一個「Gemini Models」配額池，所以只能設成別的配額池裡的模型）。沒設備援時，撞到配額上限就直接鎖住整個 `agy` 引擎。有設備援時，遇到用量／配額上限，`agy` 會先寫入模型鎖（`agy:<主模型>`），並在同一次呼叫中以剩餘時間預算改跑備援模型一次（主模型鎖有效期間會直接跳過主模型）；逾時、當機、驗證失敗等非配額錯誤不會觸發備援。只有在備援模型也撞到用量／配額上限時，才會寫入整個 `agy` 引擎鎖（同時鎖住 `agy:<備援模型>`）。結果會標示為 `agy:<實際回答的模型>`，由備援回答時會附上 `fallback: argon quota-locked until <time>` 附註；`--locks` 會列出模型鎖，`--unlock agy` 會一併清除引擎鎖與 `agy:*` 模型鎖。
+主模型為 `AGY_CONSULT_MODEL`（預設 `gemini-helium-xhigh`），備援模型為 `AGY_FALLBACK_MODEL`（預設 `""`，不備援：agy 的 Gemini 模型連 Argon 在內都共用同一個「Gemini Models」配額池，所以只能設成別的配額池裡的模型）。沒設備援時，撞到配額上限就直接鎖住整個 `agy` 引擎。有設備援時，遇到用量／配額上限，`agy` 會先寫入模型鎖（`agy:<主模型>`），並在同一次呼叫中以剩餘時間預算改跑備援模型一次（主模型鎖有效期間會直接跳過主模型）；逾時、當機、驗證失敗等非配額錯誤不會觸發備援。只有在備援模型也撞到用量／配額上限時，才會寫入整個 `agy` 引擎鎖（同時鎖住 `agy:<備援模型>`）。結果會標示為 `agy:<實際回答的模型>`，由備援回答時會附上 `fallback: argon quota-locked until <time>` 附註；`--locks` 會列出模型鎖，`--unlock agy` 會一併清除引擎鎖與 `agy:*` 模型鎖。
 
 `deepseek` 已列入預設的 `CONSULT_ORDER`（排在最後，因此在 `first` 模式下僅作為備援）。它需要 `deeperseeker` proxy
 在 `127.0.0.1:4000` 運作；若 proxy 未啟動或沒有金鑰，會自動改走官方 API（`dsapi`，僅限 flash，標示 `deepseek->dsapi`，見下），若也沒有金鑰則軟性失敗，其他引擎仍會照常回答。

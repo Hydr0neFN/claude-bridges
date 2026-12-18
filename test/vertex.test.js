@@ -111,7 +111,7 @@ test("vertex: OAuth token request body, RS256 JWT header/claims/signature, and c
     chatResp({ content: " vertex ok \n", extra_content: { thought_signature: "ignore-me" } }),
   ]);
   const r = await run(f, { now: NOW_MS });
-  assert.deepEqual(r, { engine: "vertex:google/gemini-4-neon", ok: true, body: "vertex ok" });
+  assert.deepEqual(r, { engine: "vertex:google/gemini-helium", ok: true, body: "vertex ok" });
   assert.equal(f.calls.length, 2);
 
   // 1. Token exchange call
@@ -148,7 +148,7 @@ test("vertex: OAuth token request body, RS256 JWT header/claims/signature, and c
   assert.equal(chatCall.init.headers["Content-Type"], "application/json");
   assert.equal(chatCall.init.headers.Authorization, `Bearer ${TOKEN}`);
   assert.deepEqual(JSON.parse(chatCall.rawBody), {
-    model: "google/gemini-4-neon",
+    model: "google/gemini-helium",
     messages: [{ role: "user", content: "hi" }],
     max_tokens: 16000,
   });
@@ -215,12 +215,12 @@ test("vertex: VERTEX_KEY_FILE, VERTEX_PROJECT, VERTEX_MAX_TOKENS, and VERTEX_TIM
 
 test("vertex: model resolution precedence (spec > flag > VERTEX_MODEL > default) and shape validation", async () => {
   resetVertexTokenCache();
-  assert.equal(DEFAULT_VERTEX_MODEL, "google/gemini-4-neon");
-  assert.equal(vertexModel(undefined, {}), "google/gemini-4-neon");
+  assert.equal(DEFAULT_VERTEX_MODEL, "google/gemini-helium");
+  assert.equal(vertexModel(undefined, {}), "google/gemini-helium");
   assert.equal(vertexModel(undefined, { VERTEX_MODEL: "zai-org/glm-5.2-maas" }), "zai-org/glm-5.2-maas");
   assert.equal(vertexModel("meta/llama-4", { VERTEX_MODEL: "zai-org/glm-5.2-maas" }), "meta/llama-4");
 
-  assert.equal(isVertexModel("google/gemini-4-neon"), true);
+  assert.equal(isVertexModel("google/gemini-helium"), true);
   assert.equal(isVertexModel("zai-org/glm-5.2-maas"), true);
   assert.equal(isVertexModel("a-1/b_2.3-c"), true);
   for (const bad of ["", "gemini-4-neon", "Google/gemini", "a/b/c", "a/b c", "../x", "a/"]) {
@@ -372,13 +372,13 @@ test("vertex: order parsing of two vertex entries, --vertex-model, panelModels, 
 
   // Two distinct vertex entries both survive parsing
   assert.deepEqual(
-    parseOrderDetailed("vertex:google/gemini-4-neon,vertex:zai-org/glm-5.2-maas").order,
+    parseOrderDetailed("vertex:google/gemini-helium,vertex:zai-org/glm-5.2-maas").order,
     ["vertex", "vertex:zai-org/glm-5.2-maas"],
   );
   // With VERTEX_MODEL override, neither is dropped and both stay explicit
   assert.deepEqual(
-    parseOrderDetailed("vertex:google/gemini-4-neon,vertex:zai-org/glm-5.2-maas", undefined, { vertexModel: "meta/other" }).order,
-    ["vertex:google/gemini-4-neon", "vertex:zai-org/glm-5.2-maas"],
+    parseOrderDetailed("vertex:google/gemini-helium,vertex:zai-org/glm-5.2-maas", undefined, { vertexModel: "meta/other" }).order,
+    ["vertex:google/gemini-helium", "vertex:zai-org/glm-5.2-maas"],
   );
   // Default order has both vertex entries and no agy; agy remains a valid engine
   const defOrder = parseOrderDetailed(undefined).order;
@@ -389,18 +389,18 @@ test("vertex: order parsing of two vertex entries, --vertex-model, panelModels, 
   assert.deepEqual(parseOrderDetailed("agy").order, ["agy"]);
 
   // panelModels includes vertex
-  assert.equal(panelModels({}, {}).vertex, "google/gemini-4-neon");
+  assert.equal(panelModels({}, {}).vertex, "google/gemini-helium");
   assert.equal(panelModels({ vertexModel: "zai-org/glm-5.2-maas" }, {}).vertex, "zai-org/glm-5.2-maas");
 
   // Debate stances accept two vertex models
   const debate = validateSpec({
     question: "q",
     stances: [
-      { engine: "vertex:google/gemini-4-neon", stance: "pick A" },
+      { engine: "vertex:google/gemini-helium", stance: "pick A" },
       { engine: "vertex:zai-org/glm-5.2-maas", stance: "pick B" },
     ],
   });
-  assert.deepEqual(debate.stances.map((s) => s.engine), ["vertex:google/gemini-4-neon", "vertex:zai-org/glm-5.2-maas"]);
+  assert.deepEqual(debate.stances.map((s) => s.engine), ["vertex:google/gemini-helium", "vertex:zai-org/glm-5.2-maas"]);
 
   // Running two vertex entries through runPanel writes two separate out files and shares one OAuth token
   resetVertexTokenCache();
@@ -414,7 +414,7 @@ test("vertex: order parsing of two vertex entries, --vertex-model, panelModels, 
     return chatResp({ content: `ok from ${model}` })();
   };
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "cb-vertex-out-"));
-  const order = parseOrderDetailed("vertex:google/gemini-4-neon,vertex:zai-org/glm-5.2-maas").order;
+  const order = parseOrderDetailed("vertex:google/gemini-helium,vertex:zai-org/glm-5.2-maas").order;
   const results = await runPanel({
     order,
     run: (spec) => runSpec(spec, { prompt: "say ok", env: {}, home: "/h", readFile: readKeyFromHome(), fetchImpl: f, now: NOW_MS }, {}),
@@ -422,11 +422,11 @@ test("vertex: order parsing of two vertex entries, --vertex-model, panelModels, 
   });
   assert.equal(tokenCalls, 1, "parallel vertex entries share one in-flight OAuth token request");
   assert.deepEqual(results, [
-    { engine: "vertex:google/gemini-4-neon", ok: true, body: "ok from google/gemini-4-neon" },
+    { engine: "vertex:google/gemini-helium", ok: true, body: "ok from google/gemini-helium" },
     { engine: "vertex:zai-org/glm-5.2-maas", ok: true, body: "ok from zai-org/glm-5.2-maas" },
   ]);
   const files = fs.readdirSync(outDir).sort();
   assert.deepEqual(files, ["vertex.md", "vertex_zai-org_glm-5.2-maas.md"]);
-  assert.equal(fs.readFileSync(path.join(outDir, "vertex.md"), "utf8"), "## vertex:google/gemini-4-neon\n\nok from google/gemini-4-neon\n");
+  assert.equal(fs.readFileSync(path.join(outDir, "vertex.md"), "utf8"), "## vertex:google/gemini-helium\n\nok from google/gemini-helium\n");
   assert.equal(fs.readFileSync(path.join(outDir, "vertex_zai-org_glm-5.2-maas.md"), "utf8"), "## vertex:zai-org/glm-5.2-maas\n\nok from zai-org/glm-5.2-maas\n");
 });

@@ -54,7 +54,7 @@ else done();
 }
 
 test("agyModel / agyFallbackModel defaults and overrides", () => {
-  assert.equal(DEFAULT_AGY_MODEL, "gemini-4-neon-high");
+  assert.equal(DEFAULT_AGY_MODEL, "gemini-helium-xhigh");
   assert.equal(DEFAULT_AGY_FALLBACK_MODEL, "");
   assert.equal(agyModel({}), DEFAULT_AGY_MODEL);
   assert.equal(agyModel({ AGY_CONSULT_MODEL: "" }), "");
@@ -88,14 +88,14 @@ test("agy: quota on Neon -> Argon answers, Neon model lock written, no engine lo
   assert.equal(r.ok, true);
   assert.equal(r.engine, `agy:${FALLBACK}`);
   assert.equal(r.body, "helium ok");
-  assert.equal(r.note, `fallback: neon quota-locked until ${localTime(expectedUntil)}`);
+  assert.equal(r.note, `fallback: helium quota-locked until ${localTime(expectedUntil)}`);
   assert.deepEqual(f.calls().map((c) => c.model), [PRIMARY, FALLBACK]);
 
   const locks = readLocks(file);
   assert.deepEqual(Object.keys(locks), [`agy:${PRIMARY}`]);
   assert.equal(locks[`agy:${PRIMARY}`].until, expectedUntil);
 
-  assert.match(summaryLine([r]), new RegExp(`answered: agy:${FALLBACK} \\| note: agy:${FALLBACK}: fallback: neon quota-locked until `));
+  assert.match(summaryLine([r]), new RegExp(`answered: agy:${FALLBACK} \\| note: agy:${FALLBACK}: fallback: helium quota-locked until `));
   assert.equal(engineEntry(r).note, r.note);
 });
 
@@ -116,7 +116,7 @@ test("agy: Neon lock live -> Neon skipped and Argon runs directly", async () => 
   assert.equal(r2.ok, true);
   assert.equal(r2.engine, `agy:${FALLBACK}`);
   assert.equal(r2.body, "second helium");
-  assert.match(r2.note, /^fallback: neon quota-locked until /);
+  assert.match(r2.note, /^fallback: helium quota-locked until /);
   assert.deepEqual(f2.calls().map((c) => c.model), [FALLBACK]);
 });
 
@@ -223,7 +223,7 @@ test("consult-cli --locks lists model locks and --unlock agy clears engine + agy
 
   const unlocked = spawnSync(process.execPath, [CLI, "--unlock", "agy"], { encoding: "utf8", env, timeout: 10000 });
   assert.equal(unlocked.status, 0);
-  assert.match(unlocked.stdout, /unlocked:.*agy:gemini-4-neon-high/);
+  assert.match(unlocked.stdout, /unlocked:.*agy:gemini-helium-xhigh/);
   assert.deepEqual(Object.keys(readLocks(file)), ["codex"]);
   assert.deepEqual(Object.keys(activeLocks(file)), ["codex"]);
   assert.deepEqual(unlock("codex", { file }), ["codex"]);

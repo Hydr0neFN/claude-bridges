@@ -38,7 +38,7 @@ consult 小組的覆寫變數：`COPILOT_BRIDGE_BIN`、`CODEX_BRIDGE_BIN`、`AGY
 | `COPILOT_EFFORT` | （未設） | `--reasoning-effort none\|minimal\|low\|medium\|high\|xhigh\|max` |
 | `CODEX_MODEL` | （未設） | 僅在設定時以 `-m` 傳入 |
 | `CODEX_EFFORT` | （未設） | 以 `-c model_reasoning_effort="..."` 傳入 |
-| `AGY_CONSULT_MODEL` | `gemini-4-neon-high` | `agy` 主模型（agy「Gemini Models」配額池）；設為 `""` 則改用 `agy` 自身預設 |
+| `AGY_CONSULT_MODEL` | `gemini-helium-xhigh` | `agy` 主模型（agy「Gemini Models」配額池）；設為 `""` 則改用 `agy` 自身預設 |
 | `AGY_FALLBACK_MODEL` | `""`（不設） | 主模型撞到用量／配額上限時，同一次呼叫改跑的備援模型。agy 的 Gemini 模型全用同一個配額池，所以只能設成別的配額池裡的模型 |
 | `CLAUDE_BRIDGES_CACHE_DIR` | `~/.cache/claude-bridges` | 更新檢查的快取位置 |
 | `DEEPSEEKER_BASE` | `http://127.0.0.1:4000` | deeperseeker proxy 的 base URL |
@@ -69,6 +69,6 @@ consult 小組的覆寫變數：`COPILOT_BRIDGE_BIN`、`CODEX_BRIDGE_BIN`、`AGY
 | `AZURE_REASONING_EFFORT` | `high` | 傳給 Azure 的 `reasoning_effort`（`none\|minimal\|low\|medium\|high\|xhigh\|max`；設為 `none` 時省略此欄位） |
 | `VERTEX_KEY_FILE` | `~/.secrets/gcp-vertex-key.json`（備援：`~/.gcp-vertex-key.json`） | 可覆寫 GCP 服務帳號 JSON 金鑰檔案路徑 |
 | `VERTEX_PROJECT` | （金鑰檔中的 `project_id`） | GCP 專案 ID；設定時優先於金鑰檔中的 `project_id` |
-| `VERTEX_MODEL` | `google/gemini-4-neon` | 順序項目與 `--vertex-model` 都未指定時的預設 Vertex AI 模型 |
+| `VERTEX_MODEL` | `google/gemini-helium` | 順序項目與 `--vertex-model` 都未指定時的預設 Vertex AI 模型 |
 | `VERTEX_TIMEOUT` | `300` | Vertex AI 逾時秒數（正數）；上限 600，忽略 `CONSULT_TIMEOUT` |
 | `VERTEX_MAX_TOKENS` | `16000` | 傳給 Vertex AI 的 `max_tokens`（正整數） |

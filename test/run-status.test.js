@@ -339,6 +339,6 @@ test("panelModels: every bare engine has a model to show from the start", async 
   assert.equal(m.copilot, "auto");
   assert.equal(m.azure, "gpt-6.2-astra");
   assert.equal(m.opencode, "hy4-flash-free");
-  assert.equal(m.vertex, "google/gemini-4-neon");
+  assert.equal(m.vertex, "google/gemini-helium");
   for (const k of ["codex", "deepseek", "dsapi", "agy", "gemini", "nim", "openrouter", "vertex"]) assert.ok(m[k], k);
 });
