@@ -80,14 +80,14 @@ test("agy: quota on Neon -> Argon answers, Neon model lock written, no engine lo
   const expectedUntil = new Date(2026, 10, 23, 12, 0).toISOString();
   const f = fakeAgy({
     [PRIMARY]: { stderr: argonReset, code: 1 },
-    [FALLBACK]: { stdout: "hydrogen ok\n" },
+    [FALLBACK]: { stdout: "helium ok\n" },
   });
   const run = withLocks(runSpec, { file, now: () => NOW });
   const r = await run("agy", { prompt: "hi", cwd: os.tmpdir(), timeoutSec: 60, env: f.env }, {});
 
   assert.equal(r.ok, true);
   assert.equal(r.engine, `agy:${FALLBACK}`);
-  assert.equal(r.body, "hydrogen ok");
+  assert.equal(r.body, "helium ok");
   assert.equal(r.note, `fallback: neon quota-locked until ${localTime(expectedUntil)}`);
   assert.deepEqual(f.calls().map((c) => c.model), [PRIMARY, FALLBACK]);
 
@@ -103,19 +103,19 @@ test("agy: Neon lock live -> Neon skipped and Argon runs directly", async () => 
   const file = tmpFile();
   const f1 = fakeAgy({
     [PRIMARY]: { stderr: "exit 1: Quota exceeded for model", code: 1 },
-    [FALLBACK]: { stdout: "first hydrogen\n" },
+    [FALLBACK]: { stdout: "first helium\n" },
   });
   const run = withLocks(runSpec, { file, now: () => NOW });
   await run("agy", { prompt: "hi", cwd: os.tmpdir(), timeoutSec: 60, env: f1.env }, {});
 
   const f2 = fakeAgy({
     [PRIMARY]: { stdout: "should not run\n" },
-    [FALLBACK]: { stdout: "second hydrogen\n" },
+    [FALLBACK]: { stdout: "second helium\n" },
   });
   const r2 = await run("agy", { prompt: "hi", cwd: os.tmpdir(), timeoutSec: 60, env: f2.env }, {});
   assert.equal(r2.ok, true);
   assert.equal(r2.engine, `agy:${FALLBACK}`);
-  assert.equal(r2.body, "second hydrogen");
+  assert.equal(r2.body, "second helium");
   assert.match(r2.note, /^fallback: neon quota-locked until /);
   assert.deepEqual(f2.calls().map((c) => c.model), [FALLBACK]);
 });
@@ -162,7 +162,7 @@ test("agy: non-quota failure (crash, auth, timeout) -> no fallback, no locks", a
   }
 });
 
-test("agy: Argon quota then Hydrogen non-quota failure -> Argon locked, no Hydrogen or engine lock", async () => {
+test("agy: Argon quota then Helium non-quota failure -> Argon locked, no Helium or engine lock", async () => {
   const file = tmpFile();
   const f = fakeAgy({
     [PRIMARY]: { stderr: "exit 1: Quota exceeded for model", code: 1 },
