@@ -88,10 +88,10 @@ test("state transitions queued -> running -> ok/failed/skipped with valid atomic
   nowMs += 50;
   st.start("agy");
   nowMs += 100;
-  st.settle("agy", { engine: "agy->gemini:gemini-4-hydrogen", ok: true, body: "ok" });
+  st.settle("agy", { engine: "agy->gemini:gemini-helium", ok: true, body: "ok" });
   doc = readJson(expectedFile);
   assert.equal(doc.engines[2].state, "ok");
-  assert.equal(doc.engines[2].note, "agy->gemini:gemini-4-hydrogen");
+  assert.equal(doc.engines[2].note, "agy->gemini:gemini-helium");
 
   // start + settle nim:x -> failed, reason clipped at 100 chars
   nowMs += 50;
