@@ -42,7 +42,7 @@
 其他錯誤（401 金鑰無效、402 無額度、其他 400）會立即結束備援鏈。開頭的 `<think>...</think>` 區塊會被移除。
 結果會標示為實際回答的模型（`openrouter:<model>`）；若全部失敗，失敗訊息會列出各模型與原因（429 顯示為 `rate-limited`）。
 順序中**明確**寫 `openrouter:<其他模型>` 時只跑該模型，使用整段逾時、不走備援鏈。
-時間預算：每步最多 60 秒（`OPENROUTER_ATTEMPT_TIMEOUT_SEC`），整條鏈受 `OPENROUTER_TIMEOUT` 限制（預設 120 秒，免得這個低階免費引擎拖慢整個 panel；上限 600 秒）；剩餘不足 15 秒的後續步驟會被略過。
+時間預算：每步最多 60 秒（`OPENROUTER_ATTEMPT_TIMEOUT_SEC`），整條備援鏈總共受 `OPENROUTER_TIMEOUT` 限制（預設 120 秒，免得這個免費的低階引擎拖慢整個 panel；最多可設到 600 秒）；剩不到 15 秒時，後面的步驟就直接跳過。
 2026-10-27 實測，這些免費模型回答一個小型 code review 提示約 2-21 秒。
 此鏈與 `nim` 鏈沒有任何共同的模型家族（由測試保證）。刻意排除：`thinkingmachines/inkling[-small]:free`（403，僅限 agentic harness）、
 `google/gemma-4-*:free` 與 `xingchen-agi/xing4.0-29b-a4b:free`（探測時每次都被上游 429）、`nvidia/nemotron-*:free`（與 `nim` 鏈同家族）、`scaledown/toolcall:free`（只會回傳工具呼叫）。

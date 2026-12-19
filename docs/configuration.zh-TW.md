@@ -30,8 +30,8 @@ consult 小組的覆寫變數：`COPILOT_BRIDGE_BIN`、`CODEX_BRIDGE_BIN`、`AGY
 | 變數 | 預設值 | 說明 |
 |---|---|---|
 | `CONSULT_TIMEOUT` | `300` | 各引擎逾時時間（秒）（`nim` 不適用，請見 `NIM_TIMEOUT`） |
-| `CONSULT_QUORUM` | `0.67` | 平行 panel（`all` 模式、第二輪、辯論各輪）的落後者截止比例：達到這個比例的引擎（無條件進位到小數一位，9 個引擎需 6 個）回答後，仍在跑的引擎再給 `CONSULT_STRAGGLER_SEC` 秒。設為 `0` 即關閉截止機制 |
-| `CONSULT_STRAGGLER_SEC` | `0`（關閉） | 預設關閉，panel 會等每個引擎回覆。要開啟就設一個秒數（例如 `60`）。達到 quorum 後，仍在執行的引擎還能多等幾秒。超過就直接截斷：終止它的子行程，在結果中標示為失敗（理由 `cut: quorum reached, no answer within +60s`，執行狀態檔也會記錄），並以已回來的答案產出結果。設為 `0` 即關閉截止機制。若始終沒達到 quorum，則不截斷，仍以各引擎自己的逾時為準 |
+| `CONSULT_QUORUM` | `0.67` | 平行 panel（`all` 模式、第二輪、辯論各輪）截掉慢引擎的門檻：有這個比例的引擎回答之後（0.67 × 引擎數先四捨五入到小數一位再無條件進位，9 個引擎要 6 個），還沒回的引擎再多給 `CONSULT_STRAGGLER_SEC` 秒。設成 `0` 就不截止 |
+| `CONSULT_STRAGGLER_SEC` | `0`（關閉） | 預設關閉，panel 會等每個引擎回覆；要開就設一個秒數（例如 `60`）。湊到 quorum 之後，還沒回的引擎可以再多跑這麼多秒，時間到就截斷：砍掉它的子行程，在結果裡標成失敗（理由 `cut: quorum reached, no answer within +60s`，執行狀態檔也會記），用已經回來的答案出結果。如果一直沒湊到 quorum，就不截斷，照各引擎自己的逾時處理 |
 | `CONSULT_MAX_OUTPUT_CHARS` | `50000` | 總輸出截斷上限字數 |
 | `CONSULT_PER_ENGINE_CHARS` | `20000` | `all` 模式下各引擎截斷字數 |
 | `CONSULT_ORDER` | `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini` | 預設引擎順序 |
@@ -59,7 +59,7 @@ consult 小組的覆寫變數：`COPILOT_BRIDGE_BIN`、`CODEX_BRIDGE_BIN`、`AGY
 | `OPENROUTER_KEY_PATH` | `~/.secrets/openrouter-key`（備援：`~/.openrouter-key`） | 未設 `OPENROUTER_API_KEY` 時可指定金鑰檔案（取第一個 `sk-or-...` 字串） |
 | `OPENROUTER_MODEL` | `meta/muse-ember-1.1:free` | 順序項目與 `--openrouter-model` 都未指定時的預設 OpenRouter 模型（備援鏈第一步） |
 | `OPENROUTER_CHAIN` | `meta/muse-ember-1.1:free,recursive/flint-v1.1:free,liquid/lfm-3-1.7b:free` | 備援鏈在指定模型之後依序嘗試的模型（逗號分隔；最多 5 次，每步最多 60 秒，整條鏈受 `OPENROUTER_TIMEOUT` 限制） |
-| `OPENROUTER_TIMEOUT` | `120` | openrouter 整條備援鏈的逾時秒數（正數）；上限 600，忽略 `CONSULT_TIMEOUT` |
+| `OPENROUTER_TIMEOUT` | `120` | openrouter 整條備援鏈的逾時秒數（正數）；上限 600，不受 `CONSULT_TIMEOUT` 影響 |
 | `DEEPSEEK_API_KEY` | （未設定） | `dsapi` 使用的 DeepSeek 官方 API 金鑰，優先於金鑰檔案 |
 | `DSAPI_KEY_PATH` | `~/.secrets/deepseek-api.txt`（備援：`~/.deepseek-api-key`） | 未設 `DEEPSEEK_API_KEY` 時可指定金鑰檔案（取第一個 `sk-...` 字串） |
 | `DSAPI_MODEL` | `deepseek-flash` | 順序項目與 `--dsapi-model` 都未指定時的預設 `dsapi` 模型；必須是 flash ID（不含 `pro`/`reasoner`） |
