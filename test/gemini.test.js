@@ -280,13 +280,13 @@ test("gemini chain: model precedence and env chain override", () => {
   assert.equal(MODEL_ENGINES.includes("gemini"), true);
 });
 
-test("geminiTimeoutSec: default 450, GEMINI_TIMEOUT honoured, clamped to 600, garbage -> 450", () => {
+test("geminiTimeoutSec: default 150, GEMINI_TIMEOUT honoured, clamped to 600, garbage -> 150", () => {
   assert.equal(GEMINI_ATTEMPT_TIMEOUT_SEC * GEMINI_MAX_ATTEMPTS, 450);
-  assert.equal(geminiTimeoutSec({}), 450);
+  assert.equal(geminiTimeoutSec({}), 150);
   assert.equal(geminiTimeoutSec({ GEMINI_TIMEOUT: "120" }), 120);
   assert.equal(geminiTimeoutSec({ GEMINI_TIMEOUT: "9999" }), 600);
-  assert.equal(geminiTimeoutSec({ GEMINI_TIMEOUT: "abc" }), 450);
-  assert.equal(geminiTimeoutSec({ GEMINI_TIMEOUT: "-5" }), 450);
+  assert.equal(geminiTimeoutSec({ GEMINI_TIMEOUT: "abc" }), 150);
+  assert.equal(geminiTimeoutSec({ GEMINI_TIMEOUT: "-5" }), 150);
 });
 
 test("parseOrder / parseArgs: gemini entries, default model normalisation, --gemini-model", () => {
