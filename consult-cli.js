@@ -30,7 +30,7 @@ import { checkUpdates, spawnRefresh, settle, applyUpdates, formatFooter } from "
 import { readRound1, buildRound2Prompt, dissentBlock } from "./lib/round2.js";
 import { withLocks, activeLocks, unlock, localTime } from "./lib/locks.js";
 import { peekNimModels, refreshNimModels, formatNimNotice, nimNoticeGate, orderUsesNim } from "./lib/nim-models.js";
-import { createRunStatus, pruneRuns, runStatusDir } from "./lib/run-status.js";
+import { createRunStatus, pruneRuns, runStatusDir, trackRun } from "./lib/run-status.js";
 
 const TIMEOUT_SEC = Number(process.env.CONSULT_TIMEOUT) || 300;
 
@@ -206,24 +206,6 @@ async function main(args) {
     // A caller's --topic replaces the prompt's first line as the panel's question line.
     const topic = typeof args.topic === "string" && args.topic.trim() ? args.topic : null;
     return createRunStatus({ kind, question: topic ?? question, order: runOrder, rounds, dir, models: panelModels(args) });
-  };
-  const trackRun = (status, name, call) => {
-    status.start(name);
-    try {
-      return Promise.resolve(call()).then(
-        (r) => {
-          status.settle(name, r);
-          return r;
-        },
-        (err) => {
-          status.settle(name, { ok: false, reason: `crashed: ${err?.message || err}` });
-          throw err;
-        },
-      );
-    } catch (err) {
-      status.settle(name, { ok: false, reason: `crashed: ${err?.message || err}` });
-      throw err;
-    }
   };
 
   // Resolves true once the stream has flushed `text` (a write to a closed pipe reports false).

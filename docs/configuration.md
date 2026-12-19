@@ -30,6 +30,8 @@ Overrides for the consult panel: `COPILOT_BRIDGE_BIN`, `CODEX_BRIDGE_BIN`, `AGY_
 | Variable | Default | Description |
 |---|---|---|
 | `CONSULT_TIMEOUT` | `300` | Per-engine timeout in seconds (not used by `nim`, see `NIM_TIMEOUT`) |
+| `CONSULT_QUORUM` | `0.67` | Straggler cutoff for parallel panels (`all` mode, round 2, debate rounds): once this share of the engines (rounded up, to one decimal; 9 engines need 6) has answered, the engines still running get `CONSULT_STRAGGLER_SEC` more seconds. `0` turns the cutoff off |
+| `CONSULT_STRAGGLER_SEC` | `60` | Extra seconds a still-running engine gets after the quorum is reached. Then it is cut: its child process is killed, it is listed as failed with `cut: quorum reached, no answer within +60s` (also in the run status file), and the result is built from the answers that came back. `0` turns the cutoff off. Without a quorum nothing is cut and the per-engine timeouts apply |
 | `CONSULT_MAX_OUTPUT_CHARS` | `50000` | Total output truncation cap |
 | `CONSULT_PER_ENGINE_CHARS` | `20000` | Per-engine truncation in `all` mode |
 | `CONSULT_ORDER` | `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini` | Default engine order |

@@ -30,6 +30,8 @@ consult 小組的覆寫變數：`COPILOT_BRIDGE_BIN`、`CODEX_BRIDGE_BIN`、`AGY
 | 變數 | 預設值 | 說明 |
 |---|---|---|
 | `CONSULT_TIMEOUT` | `300` | 各引擎逾時時間（秒）（`nim` 不適用，請見 `NIM_TIMEOUT`） |
+| `CONSULT_QUORUM` | `0.67` | 平行 panel（`all` 模式、第二輪、辯論各輪）的落後者截止比例：達到這個比例的引擎（無條件進位到小數一位，9 個引擎需 6 個）回答後，仍在跑的引擎再給 `CONSULT_STRAGGLER_SEC` 秒。設為 `0` 即關閉截止機制 |
+| `CONSULT_STRAGGLER_SEC` | `60` | 達到 quorum 後，仍在執行的引擎還能多等幾秒。超過就直接截斷：終止它的子行程，在結果中標示為失敗（理由 `cut: quorum reached, no answer within +60s`，執行狀態檔也會記錄），並以已回來的答案產出結果。設為 `0` 即關閉截止機制。若始終沒達到 quorum，則不截斷，仍以各引擎自己的逾時為準 |
 | `CONSULT_MAX_OUTPUT_CHARS` | `50000` | 總輸出截斷上限字數 |
 | `CONSULT_PER_ENGINE_CHARS` | `20000` | `all` 模式下各引擎截斷字數 |
 | `CONSULT_ORDER` | `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini` | 預設引擎順序 |
