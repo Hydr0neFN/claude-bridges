@@ -59,7 +59,7 @@ consult 小組的覆寫變數：`COPILOT_BRIDGE_BIN`、`CODEX_BRIDGE_BIN`、`AGY
 | `OPENROUTER_KEY_PATH` | `~/.secrets/openrouter-key`（備援：`~/.openrouter-key`） | 未設 `OPENROUTER_API_KEY` 時可指定金鑰檔案（取第一個 `sk-or-...` 字串） |
 | `OPENROUTER_MODEL` | `meta/muse-ember-1.1:free` | 順序項目與 `--openrouter-model` 都未指定時的預設 OpenRouter 模型（備援鏈第一步） |
 | `OPENROUTER_CHAIN` | `meta/muse-ember-1.1:free,recursive/flint-v1.1:free,liquid/lfm-3-1.7b:free` | 備援鏈在指定模型之後依序嘗試的模型（逗號分隔；最多 5 次，每步最多 60 秒，整條鏈受 `OPENROUTER_TIMEOUT` 限制） |
-| `OPENROUTER_TIMEOUT` | `300` | openrouter 整條備援鏈的逾時秒數（正數）；上限 600，忽略 `CONSULT_TIMEOUT` |
+| `OPENROUTER_TIMEOUT` | `120` | openrouter 整條備援鏈的逾時秒數（正數）；上限 600，忽略 `CONSULT_TIMEOUT` |
 | `DEEPSEEK_API_KEY` | （未設定） | `dsapi` 使用的 DeepSeek 官方 API 金鑰，優先於金鑰檔案 |
 | `DSAPI_KEY_PATH` | `~/.secrets/deepseek-api.txt`（備援：`~/.deepseek-api-key`） | 未設 `DEEPSEEK_API_KEY` 時可指定金鑰檔案（取第一個 `sk-...` 字串） |
 | `DSAPI_MODEL` | `deepseek-flash` | 順序項目與 `--dsapi-model` 都未指定時的預設 `dsapi` 模型；必須是 flash ID（不含 `pro`/`reasoner`） |

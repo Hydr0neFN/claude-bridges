@@ -345,24 +345,28 @@ test("openrouter chain: a flag/env model (not explicit) starts the chain there",
   assert.deepEqual(called(g), ["env/m:free", M1]);
 });
 
-test("openrouterTimeoutSec: default 300, OPENROUTER_TIMEOUT honoured, clamped to 600, garbage -> 300", () => {
+test("openrouterTimeoutSec: default 120, OPENROUTER_TIMEOUT honoured, clamped to 600, garbage -> 120", () => {
   assert.equal(OPENROUTER_ATTEMPT_TIMEOUT_SEC * OPENROUTER_MAX_ATTEMPTS, 300);
-  assert.equal(openRouterTimeoutSec({}), 300);
+  assert.equal(openRouterTimeoutSec({}), 120);
   assert.equal(openRouterTimeoutSec({ OPENROUTER_TIMEOUT: "120" }), 120);
   assert.equal(openRouterTimeoutSec({ OPENROUTER_TIMEOUT: "9999" }), 600);
-  assert.equal(openRouterTimeoutSec({ OPENROUTER_TIMEOUT: "abc" }), 300);
-  assert.equal(openRouterTimeoutSec({ OPENROUTER_TIMEOUT: "-5" }), 300);
+  assert.equal(openRouterTimeoutSec({ OPENROUTER_TIMEOUT: "abc" }), 120);
+  assert.equal(openRouterTimeoutSec({ OPENROUTER_TIMEOUT: "-5" }), 120);
 });
 
-test("openrouter chain budget: 60 s per step, five steps fit the 300 s default, a short budget skips the rest", async () => {
+test("openrouter chain budget: 60 s per step, five steps fit a 300 s budget, the 120 s default stops after two, a short budget skips the rest", async () => {
   const realNow = Date.now;
   let t = realNow();
   Date.now = () => t; // every failed request "takes" 60 s
   try {
     const f = async (url, init) => { f.calls.push(JSON.parse(init.body).model); t += 60_000; return new Response("x", { status: 500 }); };
     f.calls = [];
-    await run(f);
+    await run(f, { timeoutSec: 300 });
     assert.equal(f.calls.length, 5);
+    f.calls = [];
+    t = realNow();
+    await run(f); // default 120 s: 60 + 60, nothing left
+    assert.equal(f.calls.length, 2);
     f.calls = [];
     t = realNow();
     const r = await run(f, { timeoutSec: 130 }); // 60 + 60 used, 10 s left (< 15 s minimum)

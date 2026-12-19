@@ -59,7 +59,7 @@ Overrides for the consult panel: `COPILOT_BRIDGE_BIN`, `CODEX_BRIDGE_BIN`, `AGY_
 | `OPENROUTER_KEY_PATH` | `~/.secrets/openrouter-key` (fallback: `~/.openrouter-key`) | Key file override when `OPENROUTER_API_KEY` is unset (the first `sk-or-...` token is used) |
 | `OPENROUTER_MODEL` | `meta/muse-ember-1.1:free` | Default OpenRouter model when neither the order entry nor `--openrouter-model` sets one (first step of the fallback chain) |
 | `OPENROUTER_CHAIN` | `meta/muse-ember-1.1:free,recursive/flint-v1.1:free,liquid/lfm-3-1.7b:free` | Comma list of models the fallback chain walks after the requested one (5 attempts at most; each step 60 s at most, whole chain within `OPENROUTER_TIMEOUT`) |
-| `OPENROUTER_TIMEOUT` | `300` | Whole openrouter chain budget in seconds (positive number); capped at 600, ignores `CONSULT_TIMEOUT` |
+| `OPENROUTER_TIMEOUT` | `120` | Whole openrouter chain budget in seconds (positive number); capped at 600, ignores `CONSULT_TIMEOUT` |
 | `DEEPSEEK_API_KEY` | (unset) | Official DeepSeek API key for `dsapi`; takes precedence over the key file |
 | `DSAPI_KEY_PATH` | `~/.secrets/deepseek-api.txt` (fallback: `~/.deepseek-api-key`) | Key file override when `DEEPSEEK_API_KEY` is unset (the first `sk-...` token is used) |
 | `DSAPI_MODEL` | `deepseek-flash` | Default `dsapi` model when neither the order entry nor `--dsapi-model` sets one; must be a flash id (no `pro`/`reasoner`) |

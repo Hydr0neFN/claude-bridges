@@ -63,7 +63,7 @@ test("chain: three primary free models plus two reserve ones; env override and m
   assert.deepEqual(opencodeChain({ OPENCODE_CHAIN: " a , b ,," }), ["a", "b"]);
   assert.deepEqual(opencodeChain({}), OPENCODE_CHAIN);
   assert.deepEqual(opencodeModels(M3, { OPENCODE_CHAIN: CHAIN5 }), [M3, M1, M2, M4, M5]);
-  assert.equal(opencodeTimeoutSec({}), 300);
+  assert.equal(opencodeTimeoutSec({}), 120);
   assert.equal(opencodeTimeoutSec({ OPENCODE_TIMEOUT: "9999" }), 600);
 });
 

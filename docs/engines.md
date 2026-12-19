@@ -44,7 +44,7 @@ a 400 "not a valid model ID" (delisted model), timeouts, network errors, empty a
 (401 bad key, 402 no credit, other 400) ends the chain at once. A leading `<think>...</think>` block is stripped. The result is labelled
 with the model that answered (`openrouter:<model>`); if every attempt fails, the failure lists each model and why (a 429 shows as
 `rate-limited`). An **explicit** `openrouter:<other model>` in the order runs only that model, with the whole timeout and no chain.
-Time budget: 60 s per attempt (`OPENROUTER_ATTEMPT_TIMEOUT_SEC`), whole chain within `OPENROUTER_TIMEOUT` (default 300 s = 5 x 60, maximum 600);
+Time budget: 60 s per attempt (`OPENROUTER_ATTEMPT_TIMEOUT_SEC`), whole chain within `OPENROUTER_TIMEOUT` (default 120 s, so this low-end free engine does not hold a panel run; maximum 600);
 a later step with less than 15 s left is skipped. The free models answered a small code-review prompt in 2-21 s on 2026-10-27.
 No model family appears in both this chain and the `nim` chain (a test enforces it), so the two engines are never the same voice. Left
 out: `thinkingmachines/inkling[-small]:free` (403, agentic harnesses only), `google/gemma-4-*:free` and `xingchen-agi/xing4.0-29b-a4b:free`
