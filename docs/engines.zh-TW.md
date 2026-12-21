@@ -2,29 +2,32 @@
 
 `consult` 實際會呼叫哪些引擎，以及每個引擎要怎麼設定才能跑。
 
-`consult` 工具目前會把請求分送到**五個引擎**：
+`consult` 能呼叫下列引擎（`lib/engines.js` 另外有 `grok`：要自己指定，沒有測試）：
 
 | Engine | Wraps | Tier |
 |---|---|---|
 | `copilot` | GitHub Copilot CLI (`copilot -p`) | Free (GitHub) |
 | `codex` | OpenAI Codex CLI (`codex exec`) | Free (ChatGPT) |
-| `agy` | Antigravity / Gemini CLI | Google AI Plus（配額少）；**選用（已不再列入預設順序）** |
-| `deepseek` | 以 `deeperseeker` proxy 代理 DeepSeek 網頁帳號（HTTP，非 CLI） | Free（拋棄式帳號） |
+| `agy` | Antigravity / Gemini CLI | Google AI Plus（配額少）；`consult-cli` 的預設順序有它，MCP 的預設沒有 |
+| `deepseek` | 透過 `deeperseeker` proxy 使用 DeepSeek 網頁帳號（HTTP，非 CLI） | Free（拋棄式帳號） |
 | `nim` | NVIDIA NIM 託管 API（HTTP，非 CLI） | Free 試用方案；列入預設順序，帶 4 個模型的備援鏈 |
-| `openrouter` | OpenRouter 免費模型（HTTP，非 CLI） | Free（有速率限制）；列入預設順序（在 `nim` 之後），並帶有 5 個模型的備援鏈 |
+| `openrouter` | OpenRouter 免費模型（HTTP，非 CLI） | Free（有速率限制）；列入預設順序（在 `nim` 之後），並帶有 3 個模型的備援鏈 |
 | `opencode` | 官方 OpenCode CLI（`opencode`，已登入 OpenCode Zen），使用其免費模型 | Free；列入預設順序（在 `openrouter` 之後），帶有 5 個模型的備援鏈（`OPENCODE_CHAIN` 可覆寫，`--opencode-model M` 從 M 開始）。在空的暫存目錄以唯讀的 `plan` agent 執行，prompt 走 stdin。**供應商可能會記錄或使用免費模型的內容：只送非機密的 prompt。** |
 | `dsapi` | DeepSeek 官方 API，僅限 flash 模型（HTTP，非 CLI） | 按量計費（便宜）；**選用（不在預設順序中）**，但同時是 `deepseek` 的自動備援 |
-| `gemini` | Google Gemini API（OpenAI 相容端點，HTTP，非 CLI） | Google AI Studio 免費方案金鑰（依序找 `GEMINI_API_KEY`、`GEMINI_KEY_PATH`、`~/.secrets/gemini-api-key`，找不到再用 `~/.gemini-api-key`）；也可以另外放第二把金鑰（依序找 `GEMINI_API_KEY_2`、`GEMINI_KEY2_PATH`、`~/.secrets/gemini-api-key-2`），第一把回 401/403/429 時，改用第二把重試同一個模型；僅傳 prompt；列入預設順序（最後），同時是 `agy` 的自動備援 |
+| `gemini` | Google Gemini API（OpenAI 相容端點，HTTP，非 CLI） | Google AI Studio 免費方案金鑰（依序找 `GEMINI_API_KEY`、`GEMINI_KEY_PATH`、`~/.secrets/gemini-api-key`，找不到再用 `~/.gemini-api-key`）；也可以另外放第二把金鑰（依序找 `GEMINI_API_KEY_2`、`GEMINI_KEY2_PATH`、`~/.secrets/gemini-api-key-2`），第一把回 401/403/429 時，改用第二把重試同一個模型；僅傳 prompt；列入預設順序；順序裡沒有 `gemini` 時，它是 `agy` 的自動備援 |
 | `azure` | Azure OpenAI 聊天補全（HTTP，非 CLI） | Azure 訂閱金鑰（`AZURE_OPENAI_KEY` 或 `~/.secrets/azure-openai-key`，備援為 `~/.azure-openai-key`）加端點（`AZURE_OPENAI_ENDPOINT` 或 `~/.azure-openai-endpoint`）；`AZURE_REASONING_EFFORT` 預設為 `high`（`none` 則省略）；列入預設順序（在 `opencode` 之後）；單一模型、無備援鏈；僅傳 prompt |
-| `vertex` | Google Cloud Vertex AI OpenAI 相容端點，location `global`（HTTP，非 CLI） | GCP 服務帳號金鑰檔 `~/.secrets/gcp-vertex-key.json`（備援為 `~/.gcp-vertex-key.json`；可用 `VERTEX_KEY_FILE` 覆寫；專案由 `VERTEX_PROJECT` 或金鑰檔中的 `project_id` 取得）；模型格式 `<publisher>/<model>`，預設 `google/gemini-helium`；列入預設順序（`vertex:google/gemini-helium` 與 `vertex:zai-org/glm-5.2-maas`）；每次呼叫單一模型、無備援鏈；僅傳 prompt |
+| `vertex` | Google Cloud Vertex AI OpenAI 相容端點，location `global`（HTTP，非 CLI） | GCP 服務帳號金鑰檔 `~/.secrets/gcp-vertex-key.json`（備援為 `~/.gcp-vertex-key.json`；可用 `VERTEX_KEY_FILE` 覆寫；專案由 `VERTEX_PROJECT` 或金鑰檔中的 `project_id` 取得）；模型格式 `<publisher>/<model>`，預設 `google/gemini-helium`；只在 MCP 伺服器的預設順序裡（`vertex:google/gemini-helium` 與 `vertex:zai-org/glm-5.2-maas`；2026-11-29 起因為會實際扣款，從 `consult-cli` 的預設移除）；每次呼叫單一模型、無備援鏈；僅傳 prompt |
 
-`agy` 採選用制，因為它的 Google AI Plus 配額很少（已不再列入預設順序；請以 `--order copilot,codex,deepseek,agy`
-或 MCP 的 `order` 引數加入，建議每次審查只呼叫一次）。
+預設順序有兩套。`consult-cli` 是 `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini`；MCP 的 `consult-bridge` 是
+`copilot,codex,deepseek,vertex:google/gemini-helium,nim,openrouter,opencode,azure,gemini,vertex:zai-org/glm-5.2-maas`（`lib/args.js`）。
+`CONSULT_ORDER` 兩邊都能覆寫。
+
+`agy` 的 Google AI Plus 配額很少，建議每次審查只呼叫一次。
 主模型為 `AGY_CONSULT_MODEL`（預設 `gemini-helium-xhigh`），備援模型為 `AGY_FALLBACK_MODEL`（預設 `""`，不備援：agy 的 Gemini 模型連 Argon 在內都共用同一個「Gemini Models」配額池，所以只能設成別的配額池裡的模型）。沒設備援時，撞到配額上限就直接鎖住整個 `agy` 引擎。有設備援時，遇到用量／配額上限，`agy` 會先寫入模型鎖（`agy:<主模型>`），並在同一次呼叫中以剩餘時間預算改跑備援模型一次（主模型鎖有效期間會直接跳過主模型）；逾時、當機、驗證失敗等非配額錯誤不會觸發備援。只有在備援模型也撞到用量／配額上限時，才會寫入整個 `agy` 引擎鎖（同時鎖住 `agy:<備援模型>`）。結果會標示為 `agy:<實際回答的模型>`，由備援回答時會附上 `fallback: argon quota-locked until <time>` 附註；`--locks` 會列出模型鎖，`--unlock agy` 會一併清除引擎鎖與 `agy:*` 模型鎖。
 
-`deepseek` 已列入預設的 `CONSULT_ORDER`（排在最後，因此在 `first` 模式下僅作為備援）。它需要 `deeperseeker` proxy
-在 `127.0.0.1:4000` 運作；若 proxy 未啟動或沒有金鑰，會自動改走官方 API（`dsapi`，僅限 flash，標示 `deepseek->dsapi`，見下），若也沒有金鑰則軟性失敗，其他引擎仍會照常回答。
-`nim` 也已列入預設順序（預設為 `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini`），並帶有 4 個模型的備援鏈（`nvidia/nemotron-3-ultra-550b-a55b` -> `minimaxai/minimax-m3.1-flash` -> `nvidia/nemotron-3.5-super-vl-120b-a12b` -> `z-ai/glm-5.3-flash`，可用 `NIM_CHAIN` 覆寫；每步最多 120 秒，整條鏈受 `NIM_TIMEOUT` 限制，上限 600 秒）；明確寫 `nim:<其他模型>` 時只跑該模型、不走備援鏈。`openrouter` 自 2026-10-27 起同樣列入預設順序，預設模型 `meta/muse-ember-1.1:free` 與 `nim` 不同家族（兩條備援鏈的模型家族完全不重疊，由測試保證），兩者算作獨立的聲音；要排除它請明確指定 `--order`（例如 `--order copilot,codex,deepseek`）。`dsapi` 也是選用制（`--order copilot,codex,deepseek,dsapi`），且 `deepseek` 會自動備援到它（見下）。
+`deepseek` 在兩套預設順序裡都排第三。它需要 `deeperseeker` proxy
+在 `127.0.0.1:4000` 運作；若 proxy 未啟動或沒有金鑰，會自動改走官方 API（`dsapi`，僅限 flash，標示 `deepseek->dsapi`，見下），若連金鑰也沒有，就只有它失敗，其他引擎照常回答。
+`nim` 也已列入預設順序，並帶有 4 個模型的備援鏈（`nvidia/nemotron-3-ultra-550b-a55b` -> `minimaxai/minimax-m3.1-flash` -> `nvidia/nemotron-3.5-super-vl-120b-a12b` -> `z-ai/glm-5.3-flash`，可用 `NIM_CHAIN` 覆寫；每步最多 120 秒，整條鏈受 `NIM_TIMEOUT` 限制，上限 600 秒）；明確寫 `nim:<其他模型>` 時只跑該模型、不走備援鏈。`openrouter` 自 2026-10-27 起同樣列入預設順序，預設模型 `meta/muse-ember-1.1:free` 與 `nim` 不同家族（兩條備援鏈的模型家族完全不重疊，由測試保證），兩者算作獨立的聲音；要排除它請明確指定 `--order`（例如 `--order copilot,codex,deepseek`）。`dsapi` 一樣要自己指定才會跑（`--order copilot,codex,deepseek,dsapi`），且 `deepseek` 會自動備援到它（見下）。
 與其他 CLI 引擎不同，`deepseek`、`nim`、`openrouter`、`dsapi`、`azure`、`gemini` 與 `vertex` 沒有 cwd、shell 或檔案存取權限 ——
 只看得到 prompt 文字本身，因此送給它們的 prompt 必須自帶完整脈絡。
 
@@ -35,7 +38,7 @@
 沒有金鑰時，該引擎會回報 `[failed] no key`，其他引擎仍會照常回答。
 
 請求送往 `https://openrouter.ai/api/v1/chat/completions`（`max_tokens` 8192）。
-免費模型有速率限制，因此裸 `openrouter`（以及由 `--openrouter-model` / `OPENROUTER_MODEL` 指定的模型，或 `openrouter:<該預設模型>`）會依備援鏈往下試，
+免費模型有速率限制，因此只寫 `openrouter`、沒指定模型時（以及由 `--openrouter-model` / `OPENROUTER_MODEL` 指定的模型，或 `openrouter:<該預設模型>`）會依備援鏈往下試，
 由指定的模型開始（最多 5 次；可用 `OPENROUTER_CHAIN=a/x:free,b/y:free` 覆寫）：
 `meta/muse-ember-1.1:free` -> `recursive/flint-v1.1:free` -> `liquid/lfm-3-1.7b:free`（2026-12-12 時只剩這 3 個免費模型能用）。
 遇到 404、410、429、5xx（含 HTTP 200 內夾帶的同類錯誤）、400「not a valid model ID」（模型已下架）、逾時、網路錯誤、空回覆或只含推理過程的回覆時換下一個；
@@ -61,11 +64,11 @@
 
 **OpenRouter 額度優先（2026-10-28）。** 有 OpenRouter 金鑰時（`OPENROUTER_API_KEY`、`OPENROUTER_KEY_PATH` 或 `~/.secrets/openrouter-key`，備援為 `~/.openrouter-key`），`dsapi`
 先呼叫 OpenRouter 上的 `deepseek/deepseek-v4.1-flash`（模型在程式中固定，請求帶 `provider.data_collection: "deny"`），
-之後才用官方 API。OpenRouter 回 401/402/403（金鑰錯誤、額度用完）時，本程序其餘時間都改走官方 API；429/5xx/網路錯誤只
-讓該次請求回退。`DS_UPSTREAM=deepseek` 強制走官方 API。規則與 DS worker 用的金鑰 proxy（`~/.claude/bin/ds-keyproxy.py`）相同。
-由 OpenRouter 回答的結果帶 `upstream: "openrouter"`。共用的 `:free` 額度池（每帳號每日 1000 次，面板與 agent 流程共用）會保留一部分額度：
+之後才用官方 API。OpenRouter 回 401/402/403（金鑰錯誤、額度用完）時，這個 process 之後都改走官方 API；429/5xx/網路錯誤只
+讓那一次請求改走官方 API。`DS_UPSTREAM=deepseek` 強制走官方 API。規則與 DS worker 用的金鑰 proxy（`~/.claude/bin/ds-keyproxy.py`）相同。
+由 OpenRouter 回答的結果帶 `upstream: "openrouter"`。`:free` 額度（每帳號每日 1000 次，由小組和 agent 流程共用）會保留一部分：
 設定 `OR_FREE_RESERVE=<n>` 後，`openrouter` 引擎在 `GET /api/v1/key` 回報剩餘 `<= n` 次時略過 `:free` 模型（每分鐘最多查一次；
-面板預設 0＝不查詢，429 時換下一個；agent 流程 50，託管測試 200）。
+小組預設 0＝不查詢，遇到 429 就換下一個；agent 流程 50，託管測試 200）。
 
 請求送往 `https://api.deepseek.com/chat/completions`（OpenAI 相容；`max_tokens` 1500，逾時 90 秒，關閉 thinking 模式）。
 遇到 HTTP 429（遵循 `Retry-After`，有上限）、5xx、逾時或網路錯誤時重試一次；400/401/402/403 不重試。
@@ -79,7 +82,7 @@ ID 含有 `flash` 字樣（`deepseek-flash`、`deepseek-v6-flash`、`v4.1flash`�
 模型優先順序：順序中的 `dsapi:<model>`，其次 `--dsapi-model`，再其次 `DSAPI_MODEL`，最後是內建預設值。
 
 **`deepseek` 的自動備援。** 當 `deeperseeker` proxy 無法連線（例如連線被拒）、沒有金鑰或回應 HTTP 5xx 時，`deepseek` 引擎會改用 `dsapi`
-重送 prompt，結果標示為 `deepseek->dsapi`，讓預設面板（`copilot,codex,deepseek`）在 proxy 停擺時仍保有 DeepSeek 的聲音。
+重送 prompt，結果標示為 `deepseek->dsapi`，讓預設小組（`copilot,codex,deepseek`）在 proxy 掛掉時還是有 DeepSeek 的意見。
 proxy 正常回答時完全不變；proxy 回 4xx 或指定了 `deepseek:<model>` 時不會觸發備援。備援也失敗時，錯誤訊息會同時列出兩者的原因。
 若在同一順序中同時列出 `deepseek` 與 `dsapi`，proxy 停擺時會呼叫兩次。
 
@@ -105,17 +108,17 @@ node consult-cli.js --order nim:moonshotai/kimi-k3,nim:z-ai/glm-5.3,codex "promp
 
 `nim` 的模型優先順序：順序中的 `engine:model`，其次 `--nim-model`，再其次 `NIM_MODEL`，最後是內建預設值。
 
-**備援鏈。** 免費方案的 NIM 模型會卡住、消失（HTTP 404，或終止支援後回 410），或只回推理過程，因此裸 `nim`
-（以及由 `--nim-model` / `NIM_MODEL` 指定的模型，或 `nim:<該預設模型>`）會依鏈往下試，由指定的模型開始：
+**備援鏈。** 免費方案的 NIM 模型會卡住、消失（HTTP 404，或終止支援後回 410），或只回推理過程，因此只寫 `nim`
+（用 `--nim-model` / `NIM_MODEL` 指定模型，或寫 `nim:<該預設模型>` 也一樣）時會依鏈往下試，由指定的模型開始：
 `nvidia/nemotron-3-ultra-550b-a55b` -> `minimaxai/minimax-m3.1-flash` -> `nvidia/nemotron-3.5-super-vl-120b-a12b` -> `z-ai/glm-5.3-flash`（最多 4 次；
 可用 `NIM_CHAIN=a/x,b/y,c/z` 覆寫）。遇到 404、410、5xx、429（先照常重試一次）、逾時、網路錯誤、閘道錯誤、空回覆或只含推理過程的回覆時換下一個；
 400/401/402/403 與其他 4xx 則直接停止（換模型也會得到同樣的錯）。
 結果會標示為實際回答的模型（`nim:<model>`）；若全部失敗，原因會列出每一次嘗試；若唯一有內容的是推理過程，則以第一個僅推理的回覆作為最後手段顯示。
 順序中**明確**寫 `nim:<其他模型>` 時只跑該模型，使用整段逾時、不走備援鏈，單一模型的評測才不會失真。時間預算：每步最多 120 秒
 （`NIM_ATTEMPT_TIMEOUT_SEC`），整條鏈受 `NIM_TIMEOUT` 限制（預設與上限都是 600 秒；4 x 120 秒 = 480 秒，不超過上限）；剩餘不足 15 秒的後續步驟會被略過（第一步一定會跑）。
-這條鏈是 2026-10-27 用一份夾帶故意錯誤的 code review 提示測出來的：ultra 以 27-79 秒回答、minimax-m3.1-flash 93 秒、super-vl 57 秒，三者都找到那些錯誤；
-glm-5.3（396 秒）、glm-5.3-flash（該次 319 秒，之後幾次 10-15 秒；現收在這條 4 模型鏈的鏈尾）與 step-5-preview（228 秒，之後 35-87 秒）不是太慢就是太不穩，放不進前幾步
-（因 OpenAI 家族已由 `azure` 擔任，`openai/gpt-oss-20b` 已移出此鏈），deepseek-v4.1-flash 回 504、kimi-k3 回 410（終止支援）、kimi-k2.6 回 404，nemotron-3.5-bolt-e4b 答得很弱。延遲每次差很多
+這條鏈是 2026-10-27 用一份夾帶故意錯誤的 code review 提示測出來的：ultra 花 27-79 秒答完、minimax-m3.1-flash 93 秒、super-vl 57 秒，三者都找到那些錯誤；
+glm-5.3（396 秒）、glm-5.3-flash（該次 319 秒，之後幾次 10-15 秒；現收在這條 4 模型鏈的鏈尾）與 step-5-preview（228 秒，之後 35-87 秒）不是太慢就是太不穩，放不進前幾步；
+deepseek-v4.1-flash 回 504、kimi-k3 回 410（終止支援）、kimi-k2.6 回 404，nemotron-3.5-bolt-e4b 答得很弱。`openai/gpt-oss-20b` 已移出此鏈，因為 OpenAI 家族已經有 `azure` 了。延遲每次差很多
 （免費佇列是共用的），所以鏈上混用不同廠牌。
 若模型只回推理過程而沒有最終答案，該段會以 `[reasoning only: ...]` 開頭；
 回答被截斷時會附上 `[truncated: hit max_tokens]`（可調高 `NIM_MAX_TOKENS`），被截斷的回答仍視為有效回答。
@@ -127,13 +130,13 @@ glm-5.3（396 秒）、glm-5.3-flash（該次 319 秒，之後幾次 10-15 秒�
 因此任何使用同一把金鑰的其他應用程式都會共用這份額度。收到 HTTP 429 時，consult 會等待
 （依 `Retry-After`，否則 5 秒，最長 15 秒）並重試一次，仍失敗則回報該引擎受到速率限制。
 
-免費方案的延遲會因模型而有很大差異：在煙霧測試中，預設的 `nvidia/nemotron-3-ultra-550b-a55b` 約 20 秒就回答了一個小型審查 prompt，
+免費方案各模型的延遲差很多：冒煙測試時，預設的 `nvidia/nemotron-3-ultra-550b-a55b` 約 20 秒就回答了一個小型審查 prompt，
 而其他部分模型要 150 秒，甚至在 180 秒時逾時。此外，NIM 的 `/v1/models` 會列出這把金鑰無法呼叫的模型
-（HTTP 404，`Function ... Not found for account`），因此請先試用再依賴。`nim` 有自己的逾時設定，與 `CONSULT_TIMEOUT` 無關：`NIM_TIMEOUT` 秒（預設 600），上限固定為 600
+（HTTP 404，`Function ... Not found for account`），所以要靠某個模型之前，先實際打打看。`nim` 有自己的逾時設定，與 `CONSULT_TIMEOUT` 無關：`NIM_TIMEOUT` 秒（預設 600），上限固定為 600
 （10 分鐘；設得更大會被限制為 600，無效的值則回到 600）。各引擎是平行執行的，因此慢速模型只會拖慢它自己的區段。
-429 重試與此共用同一個期限。
+429 的重試也算在同一個時限裡。
 
-`nim` 請求採用串流（SSE）：consult 會累積增量內容（答案與推理），並組成與一般回覆相同的結果。約有兩個限制落在 300 秒：模型在該時間內仍未開始回答時，NVIDIA 的閘道會回傳真正的
+`nim` 請求採用串流（SSE）：consult 會累積增量內容（答案與推理），並組成與一般回覆相同的結果。另外有兩個限制大約卡在 300 秒：模型在該時間內仍未開始回答時，NVIDIA 的閘道會回傳真正的
 HTTP 504（顯示為 `NVIDIA gateway timeout ...`，不重試）；而 Node 的 `fetch` 在 300 秒內沒有收到回應標頭，
 或串流途中 300 秒沒有任何資料區塊（指區塊之間的閒置時間，而非總時間）時也會放棄（顯示為
 `no response headers within ~300 s` / `stream stalled, no data for ~300 s`，而不是 `fetch failed`）。簡言之：
@@ -154,7 +157,7 @@ NIM 經常新增模型，因此只要存在 NIM 金鑰，使用到 `nim` 的 con
 不會呼叫任何模型。第一次檢查只會記錄基準；之後的檢查會把清單與先前看過的 ID 比對（嵌入、安全防護、語音等非對話模型會被忽略）。
 結果會以一行通知呈現，直到下一次檢查為止（`consult-cli` 輸出於 stderr；`consult-bridge` 附加於工具結果），例如
 `[consult] NIM: 2 new models since 2026-10-10: a/b, c/d -> worth a look in a separate session; try --order nim:<id>`
-（最多列出 6 個 ID，其餘以 `(+K more)` 表示）。出現在清單中並不代表你的金鑰能呼叫該模型，或在免費方案上夠快，請視為參考提示。
+（最多列出 6 個 ID，其餘以 `(+K more)` 表示）。出現在清單中並不代表你的金鑰能呼叫該模型，或在免費方案上夠快，當參考就好。
 
 - 結果快取：`~/.cache/claude-bridges/nim-models.json`（或 `$CLAUDE_BRIDGES_CACHE_DIR/nim-models.json`），格式為
   `{checkedAt, attemptAt, baselineAt, seen, new: [ids], error}`；其中絕不會包含金鑰。`checkedAt` 是最近一次成功取得清單的時間
@@ -171,4 +174,4 @@ NIM 經常新增模型，因此只要存在 NIM 金鑰，使用到 `nim` 的 con
 - `node consult-cli.js --refresh-nim-models` 在處理程序內執行受節流限制的檢查，不輸出任何內容，只寫入快取
   （背景的分離式更新與外部 hook 都是呼叫此旗標）。
 
-Grok 與其他模型已列入構想循環中，但尚未建立 bridge。這個系統很容易加新引擎 —— 每個引擎在 `lib/engines.js` 中只要約 30 行程式碼。
+要加新引擎，就在 `lib/engines.js` 的 `ENGINES` 表裡加一個執行函式。

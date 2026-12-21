@@ -2,30 +2,33 @@
 
 What the `consult` tool actually calls, and what each engine needs to work.
 
-The `consult` tool currently fans out to **five engines**:
+`consult` can call these engines (`lib/engines.js` also has a `grok` runner: opt-in, no tests):
 
 | Engine | Wraps | Tier |
 |---|---|---|
 | `copilot` | GitHub Copilot CLI (`copilot -p`) | Free (GitHub) |
 | `codex` | OpenAI Codex CLI (`codex exec`) | Free (ChatGPT) |
-| `agy` | Antigravity / Gemini CLI | Google AI Plus (low quota); **opt-in (no longer in default order)** |
+| `agy` | Antigravity / Gemini CLI | Google AI Plus (low quota); in the `consult-cli` default order, not in the MCP default |
 | `deepseek` | `deeperseeker` proxy over a DeepSeek web account (HTTP, not a CLI) | Free (throwaway account) |
 | `nim` | NVIDIA NIM hosted API (HTTP, not a CLI) | Free trial tier; in the default order, with a 4-model fallback chain |
-| `openrouter` | OpenRouter free models (HTTP, not a CLI) | Free (rate-limited); in the default order (after `nim`), with a 5-model fallback chain |
+| `openrouter` | OpenRouter free models (HTTP, not a CLI) | Free (rate-limited); in the default order (after `nim`), with a 3-model fallback chain |
 | `opencode` | Official OpenCode CLI (`opencode`, logged in to OpenCode Zen) on its free models | Free; in the default order (after `openrouter`), with a 5-model fallback chain (`OPENCODE_CHAIN` overrides, `--opencode-model M` starts it at M). Runs in an empty temp dir with the read-only `plan` agent, prompt on stdin. **Free models may be logged or used by the provider: send non-private prompts only.** |
 | `dsapi` | Official DeepSeek API, flash models only (HTTP, not a CLI) | Pay-per-token (cheap); **opt-in (not in default order)**, but also the automatic fallback of `deepseek` |
-| `gemini` | Google Gemini API (OpenAI-compatible endpoint, HTTP, not a CLI) | AI Studio free-tier key (`GEMINI_API_KEY`, then `GEMINI_KEY_PATH`, then `~/.secrets/gemini-api-key` with `~/.gemini-api-key` as the fallback); prompt-only; in the default order (last), and also the automatic fallback of `agy`; optional second key (`GEMINI_API_KEY_2`, then `GEMINI_KEY2_PATH`, then `~/.secrets/gemini-api-key-2`), tried on the same model when the first key gets 401/403/429 |
+| `gemini` | Google Gemini API (OpenAI-compatible endpoint, HTTP, not a CLI) | AI Studio free-tier key (`GEMINI_API_KEY`, then `GEMINI_KEY_PATH`, then `~/.secrets/gemini-api-key` with `~/.gemini-api-key` as the fallback); prompt-only; in the default order, and also the automatic fallback of `agy` when `gemini` is not already listed; optional second key (`GEMINI_API_KEY_2`, then `GEMINI_KEY2_PATH`, then `~/.secrets/gemini-api-key-2`), tried on the same model when the first key gets 401/403/429 |
 | `azure` | Azure OpenAI chat completions (HTTP, not a CLI) | Azure subscription key (`AZURE_OPENAI_KEY` or `~/.secrets/azure-openai-key`, with `~/.azure-openai-key` as the fallback) plus endpoint (`AZURE_OPENAI_ENDPOINT` or `~/.azure-openai-endpoint`); `AZURE_REASONING_EFFORT` defaults to `high` (`none` omits it); in the default order (after `opencode`); one model, no chain; prompt-only |
-| `vertex` | Google Cloud Vertex AI OpenAI-compatible endpoint, location `global` (HTTP, not a CLI) | GCP service-account key file `~/.secrets/gcp-vertex-key.json` (fallback: `~/.gcp-vertex-key.json`; override: `VERTEX_KEY_FILE`; project via `VERTEX_PROJECT` or `project_id` in key file); model `<publisher>/<model>`, default `google/gemini-helium`; in the default order (`vertex:google/gemini-helium` and `vertex:zai-org/glm-5.2-maas`); one model per call, no chain; prompt-only |
+| `vertex` | Google Cloud Vertex AI OpenAI-compatible endpoint, location `global` (HTTP, not a CLI) | GCP service-account key file `~/.secrets/gcp-vertex-key.json` (fallback: `~/.gcp-vertex-key.json`; override: `VERTEX_KEY_FILE`; project via `VERTEX_PROJECT` or `project_id` in key file); model `<publisher>/<model>`, default `google/gemini-helium`; in the MCP server's default order only (`vertex:google/gemini-helium` and `vertex:zai-org/glm-5.2-maas`; removed from the `consult-cli` default on 2026-11-29 because it bills real money); one model per call, no chain; prompt-only |
 
-`agy` is opt-in because its Google AI Plus quota is small (no longer in the default order; opt in with `--order copilot,codex,deepseek,agy`)
-or the MCP `order` argument, ideally once per review.
+Two default orders exist. `consult-cli` uses `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini`; the MCP `consult-bridge` uses
+`copilot,codex,deepseek,vertex:google/gemini-helium,nim,openrouter,opencode,azure,gemini,vertex:zai-org/glm-5.2-maas` (`lib/args.js`).
+`CONSULT_ORDER` overrides both.
+
+`agy`'s Google AI Plus quota is small, so call it about once per review.
 Its primary model is `AGY_CONSULT_MODEL` (default `gemini-helium-xhigh`) with `AGY_FALLBACK_MODEL` (default `""` = no fallback: every agy Gemini model, Argon included, shares one "Gemini Models" quota bucket, so set it only to a model in another bucket). Without a fallback a quota limit locks the `agy` engine at once. With a fallback set, a usage/quota limit makes `agy` lock the primary model (`agy:<primary>`) and run the fallback once in the same call with the remaining time budget (skipping the primary while its model lock is live); non-quota failures (timeout, crash, auth) do not fall back. Only when the fallback also hits a usage/quota limit does the engine-level `agy` lock apply (locking `agy:<fallback>` too). Results are labelled `agy:<model that answered>`, with a `fallback: argon quota-locked until <time>` note when the fallback answered; `--locks` lists model locks and `--unlock agy` clears both the engine lock and `agy:*` model locks.
 
-`deepseek` is in the default `CONSULT_ORDER` (last, so in mode `first` it is only a fallback). It needs the
+`deepseek` is in both default orders (third). It needs the
 `deeperseeker` proxy on `127.0.0.1:4000`; if the proxy is down or has no key, it falls back to the official API (`dsapi`, flash only, label `deepseek->dsapi`; see below), or fails soft
-if that has no key either, and the other engines still answer. `nim` is in the default order too (so the default panel is `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini`); it walks a fallback chain, see below.
-`openrouter` is in the default order too (since 2026-10-27, so the default panel is `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini`). Its default model (`meta/muse-ember-1.1:free`) is a different family from `nim`'s, so the two count as separate voices. Drop it with an explicit `--order` (e.g. `--order copilot,codex,deepseek`).
+if that has no key either, and the other engines still answer. `nim` is in the default order too; it walks a fallback chain, see below.
+`openrouter` is in the default order too (since 2026-10-27). Its default model (`meta/muse-ember-1.1:free`) is a different family from `nim`'s, so the two count as separate voices. Drop it with an explicit `--order` (e.g. `--order copilot,codex,deepseek`).
 `dsapi` is opt-in as well (`--order copilot,codex,deepseek,dsapi`), and `deepseek` falls back to it on its own (see below).
 Unlike the CLI engines, `deepseek`, `nim`, `openrouter`, `dsapi`, `azure`, `gemini` and `vertex` get no cwd, shell or file access — they only ever see the prompt text, so give them self-contained prompts.
 
@@ -158,8 +161,8 @@ response detail. Neither is retried.
 
 When consult runs as the MCP `consult-bridge`, its registration needs `"timeout": 660000` or more for `nim` to use the full
 10 minutes (the registration example in `docs/setup.md` uses that value). In `--mode first` the engines run one after another, so a
-stalled `nim` (all three chain steps) holds up the chain for up to 600 s and `nim` plus a fallback can exceed 660 s: keep `nim` last in the order
-(it is last in the default), or use `--mode all` (parallel, the default).
+stalled `nim` (all four chain steps) holds up the chain for up to 600 s and `nim` plus a fallback can exceed 660 s: keep `nim` last in the order
+(it is not last in either default), or use `--mode all` (parallel, the default).
 
 ### Bi-weekly new-model check
 
@@ -189,4 +192,4 @@ on the free tier, so treat it as a hint.
 - `node consult-cli.js --refresh-nim-models` runs the throttled check in-process, silently, writing only the cache
   (this is what the detached background refresh and external hooks call).
 
-Grok and others are in the aspirational loop but don't have bridges yet. The system is designed to add engines — each is ~30 lines in `lib/engines.js`.
+Adding an engine means adding one runner to the `ENGINES` table in `lib/engines.js`.

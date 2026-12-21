@@ -1,0 +1,55 @@
+{
+  "review_probe": {
+    "source": "lib/engines.js comments, probe of 2026-12-12: one code-review prompt with 7 planted bugs, one run per model",
+    "bugs_total": 7,
+    "models": [
+      {
+        "model": "hy4-flash",
+        "via": "opencode",
+        "seconds": 12,
+        "found": 7
+      },
+      {
+        "model": "nemotron-3.5-super-vl",
+        "via": "opencode",
+        "seconds": 19,
+        "found": 7
+      },
+      {
+        "model": "big-pickle",
+        "via": "opencode",
+        "seconds": 21,
+        "found": 6
+      },
+      {
+        "model": "lfm-3-1.7b",
+        "via": "openrouter",
+        "seconds": 22,
+        "found": 6
+      },
+      {
+        "model": "flint-v1.1",
+        "via": "opencode",
+        "seconds": 28,
+        "found": 6
+      },
+      {
+        "model": "mimo-v2.6-flash",
+        "via": "opencode",
+        "seconds": 34,
+        "found": 6
+      },
+      {
+        "model": "muse-ember-1.1",
+        "via": "openrouter",
+        "seconds": 43,
+        "found": 7
+      }
+    ],
+    "empty_reply": {
+      "model": "flint-v1.1",
+      "via": "openrouter",
+      "seconds": 579
+    }
+  }
+}

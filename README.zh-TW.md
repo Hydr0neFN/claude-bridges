@@ -2,113 +2,72 @@
 
 # claude-bridges
 
-讓 Claude Code 能夠委派任務給其他程式設計 CLI 的 MCP 伺服器 —— 跨模型第二意見、結構化審查，以及多引擎諮詢小組。
-
-大多數人用 AI 來做自動補全，或向單一模型問一個問題。我則把多個模型當成一套有制衡機制的結構化思考系統：辯論、執行、審查、交叉檢查、迭代。
-
-## 一目了然
-
-| | |
-|---|---|
-| 問題 | 一個模型只給一個答案，也只有一組盲點。 |
-| 我做了什麼 | MCP 伺服器，讓 Claude Code 把同一個 prompt 送給其他程式設計 CLI 與託管 API —— 可平行跑（`mode: all`），也可當備援鏈依序跑（`mode: first`）。 |
-| 結果 | 2026-10-27 實測，OpenRouter 免費模型回答一個小型 code review 提示約 2-21 秒。同一天用評測挑出 NIM 備援鏈：ultra 27-79 秒、minimax-m3.1-flash 93 秒、super-vl 57 秒，三者都找到故意埋的錯誤。 |
-| 技術棧 | Node.js；`@modelcontextprotocol/sdk` 與 `zod`。 |
-| 狀態 | 使用中。`agy` 自 2026-10-27 起列入預設順序，配額用完就移除。 |
-
-## 運作方式
+一行指令就把同一個問題丟給另外一批模型，每個回答都標上是誰答的，全部送回 Claude Code。小組成員有 Copilot CLI、Codex CLI、agy、OpenCode 和幾個託管 API。改動上線前，我都靠它找第二意見：不同廠商的模型，漏看的地方不一樣。
 
 ```mermaid
 flowchart TD
-    A["🧠 I think / identify problem"] --> B["Claude Opus 4.6 @ claude.ai<br/>(debates with me, holds personal memory)"]
-    B --> C["Claude Code: Fable refines plan<br/>(optional, costly)"]
-    C --> D["Claude Code: Sonnet 5 executes<br/>(Opus 4.8 advisor) → HANDOFF.md"]
-    D --> E["Opus 4.6 reviews with me"]
-    E --> F{"Cross-model review<br/>(consult-bridge)"}
-    F -.-> G["Gemini (agy-bridge)<br/>(default while quota lasts)"]
-    F --> H["GitHub Copilot CLI"]
-    F --> I["OpenAI Codex CLI"]
-    F -.-> J["Grok / others<br/>(planned, not yet wired)"]
-    G & H & I --> K["Synthesize + next iteration"]
-    K --> A
-
-    style A fill:#2d3748,color:#fff
-    style F fill:#4a5568,color:#fff
-    style J fill:#718096,color:#a0aec0,stroke-dasharray: 5 5
+    P["你的 prompt：用 consult-cli.js<br/>或 MCP 的 consult 工具送出"] --> A["CLI agent<br/>copilot、codex、agy、opencode"]
+    P --> H["託管 API，只收到 prompt 文字<br/>deepseek、nim、openrouter、<br/>azure、gemini"]
+    A --> R["每個引擎一段，標上名稱；<br/>失敗的附上原因"]
+    H --> R
+    R -. "答案互相衝突" .-> S["--round2：匿名互看，<br/>再表態一次"]
 ```
 
-這跟「隨便問問 ChatGPT」是兩回事。每個模型都有自己的角色、沙盒與審查關卡。
-
-小組成員就是 `CONSULT_ORDER` 裡的引擎（預設 `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini`）。`mode: all`（預設）把同一個 prompt 平行送給全部引擎，每個成功的回答都會標上引擎名稱。`mode: first` 則是依序的備援鏈，第一個成功就停。某個引擎失敗會換下一個，過程會附在結果後面。
-
-`deepseek`、`nim`、`openrouter`、`dsapi`、`azure`、`gemini` 與 `vertex` 沒有 cwd、shell 或檔案存取權限 —— 它們只看得到 prompt 文字，所以 prompt 必須自帶完整脈絡。`vertex` 以 GCP 服務帳號金鑰（`VERTEX_KEY_FILE` 優先，預設 `~/.secrets/gcp-vertex-key.json`，備援 `~/.gcp-vertex-key.json`）呼叫 Vertex AI 的 OpenAI 相容端點，每次呼叫單一模型（預設 `google/gemini-helium`）。
-
-完整引擎表、各條備援鏈與逾時設定在 [docs/engines.zh-TW.md](docs/engines.zh-TW.md)。
-
-## 開發歷程
-
-一個答案看不見自己的盲點。這個小組存在的目的，就是讓任何單一模型的輸出都不會沒檢查就交出去。
-
-2026-10-27 的評測用一份故意埋了錯誤的 code review 提示來挑 NIM 備援鏈。ultra 以 27-79 秒回答、minimax-m3.1-flash 93 秒、super-vl 57 秒，三者都把那些錯誤找了出來。glm-5.3（396 秒）、glm-5.3-flash（319 秒）與 step-5-preview（228 秒）不是太慢就是太不穩，放不進前幾步；現由 `z-ai/glm-5.3-flash` 收在這條 4 模型鏈的鏈尾（因 OpenAI 家族已由 `azure` 擔任，`openai/gpt-oss-20b` 已移出此鏈）。同一天，OpenRouter 免費模型回答一個小型 code review 提示約 2-21 秒。
-
-會有這種落差，是因為免費方案本身不穩：模型會卡住、消失（HTTP 404，或終止支援後回 410），或只回推理過程；而且免費佇列是共用的，延遲每次差很多。
-
-解法是讓每個免費引擎各走一條備援鏈，每一步有自己的逾時，而且裸 `nim` 或 `openrouter` 可以換到別的模型。有測試保證 OpenRouter 鏈與 NIM 鏈不共用任何模型家族，同一個聲音不會被算兩次。配額上限若有明講重置時間，就寫成一把鎖，之後的執行會跳過該引擎直到那時；`agy` 會先鎖住主模型（`AGY_CONSULT_MODEL`，預設 `gemini-4-argon-high`，每週配額）並改用 `AGY_FALLBACK_MODEL`（預設 `gemini-helium-high`，5 小時配額），只有備援也撞到配額時才鎖住整個引擎。
-
-還沒做完的：Grok 與其他模型只出現在循環圖裡，還沒有 bridge；`agy` 的 Google AI Plus 配額用完後就會退出預設順序。
-
-整體的分工寫在 [docs/why.zh-TW.md](docs/why.zh-TW.md)：Opus 4.6 負責計畫與記憶，Sonnet 5 寫程式、Opus 4.8 當顧問，`consult` 在上線前做交叉檢查。每次委派也會帶一個角色提示詞。
-
-## 建置與執行
+## 怎麼跑
 
 ```bash
 npm install
-node consult-cli.js --mode all --order copilot,codex "prompt"
+node consult-cli.js "Review lib/locks.js for race conditions"   # 預設引擎全部平行跑
+node consult-cli.js --mode first --order codex,copilot "prompt"  # 備援鏈，第一個答到就停
 npm test
 ```
 
-在根目錄跑一次 `npm install`，所有伺服器就都能用 —— Node 會從各個 `index.js` 往上層目錄找 `node_modules`。
+在根目錄跑一次 `npm install`，所有伺服器就都能用。CLI 引擎要各自安裝、登入，API 引擎要各自放金鑰檔。缺哪一個就只有它失敗，其他回答照樣回來。
 
-- MCP 註冊、CLI 登入，以及 `nim` 需要的 `"timeout": 660000`：[docs/setup.zh-TW.md](docs/setup.zh-TW.md)。
-- 所有旗標、第二輪、配額鎖與辯論模式：[docs/consult-cli.zh-TW.md](docs/consult-cli.zh-TW.md)。
-- 環境變數與預設值：[docs/configuration.zh-TW.md](docs/configuration.zh-TW.md)。
-- `consult-cli.js --json` 只印一個 `{ok,code,message,data}` 物件；格式見 [docs/cli-json.md](docs/cli-json.md)。
+直接用 CLI 的話，沒呼叫就完全沒有成本。同一組小組也能當 MCP 伺服器跑（`consult-bridge`），但 MCP 工具的 schema 會佔掉每一次請求的 context。要註冊的話看 [docs/setup.zh-TW.md](docs/setup.zh-TW.md)。
 
-`CONSULT_CLI_SERIAL`（`1` = 開啟、`0` = 關閉；未設定時若總記憶體 `<= 12 GiB` 則自動開啟，否則關閉）會讓 `consult-cli.js` 依序一次只跑一個 CLI 引擎（`copilot`、`codex`、`agy`、`opencode`），同時維持 HTTP 引擎平行執行，並在每個 CLI 結束時清除整個行程樹，以壓低記憶體用量。
+## 誰看得到你的檔案
 
-## 專案結構
+| 引擎 | 執行方式 | 碰得到什麼 |
+|---|---|---|
+| `copilot` | GitHub Copilot CLI | 你的目錄。禁止寫檔；`git` 與 `gh` 指令會自動放行，但這兩個其實改得了東西。 |
+| `codex` | OpenAI Codex CLI | 你的目錄，唯讀沙盒。 |
+| `agy` | Antigravity CLI（Gemini） | 你的目錄，而且帶 `--dangerously-skip-permissions`。請直接當成它會改檔。 |
+| `opencode` | OpenCode Zen 免費模型 | 空的暫存目錄，唯讀 agent。供應商可能記錄免費模型的內容，不要送機密。 |
+| `deepseek`、`nim`、`openrouter`、`azure`、`gemini` | HTTP 呼叫 | 只有 prompt 文字，所以脈絡要寫齊。 |
 
-```
-claude-bridges/
-  package.json            shared deps (@modelcontextprotocol/sdk, zod)
-  node_modules/           one install serves all bridges
-  lib/
-    common.js             shared MCP boilerplate, CLI runner, cross-platform exe resolution
-    engines.js            engine runners shared by consult-bridge and consult-cli
-    args.js               consult-cli argument parsing
-    updates.js            throttled update check + --update
-  consult-cli.js          same panel as a plain command (no MCP schema cost)
-  test/                   node --test suite (npm test)
-  copilot-bridge/
-    index.js              standalone MCP server → copilot_exec tool
-  codex-bridge/
-    index.js              standalone MCP server → codex_exec tool
-  consult-bridge/
-    index.js              aggregator MCP server → consult tool
-  agy-bridge-vendored/    vendored copy of the agy-bridge (Gemini)
-```
+`dsapi`、`vertex`、`grok` 在 CLI 要用 `--order` 指定才會跑；`grok` 沒有測試涵蓋。`deepseek` 的本機 proxy 掛掉時改走 `dsapi`，`agy` 失敗時改走 `gemini`。
 
-共有三個 MCP 伺服器。`consult-bridge` 是實際在用的；`copilot-bridge` 與 `codex-bridge` 為**舊版（legacy）**（仍可運作，預設不註冊）。工具名稱、預設策略與執行檔解析在 [docs/bridges.zh-TW.md](docs/bridges.zh-TW.md)。
+兩邊的預設名單不一樣，用之前看一下：
 
-## 限制與待辦
+- CLI：`copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini`
+- MCP 伺服器：沒有 `agy`，多了兩個 `vertex` 項目；如果你放了金鑰檔，會計費到 Google Cloud 帳號。用 `CONSULT_ORDER` 自己指定。
 
-- Grok 與其他模型在構想循環中，但還沒有 bridge。
-- `agy` 只在 Google AI Plus 配額還夠時列入預設順序（2026-10-27 起）。
-- 供應商可能會記錄或使用 `opencode` 免費模型的內容：只送非機密的 prompt。
-- NIM 免費試用須遵守 NVIDIA API Trial Terms（僅限評估、非正式環境用途）；額度以金鑰為單位，任何使用同一把金鑰的應用程式都共用。
-- NIM 的 `/v1/models` 也會列出這把金鑰不能呼叫的模型；卡在免費佇列的模型仍會在約 300 秒時失敗。
-- dsapi 每日 300 次請求的警告只是軟性提醒：不會擋任何請求。
+`--mode all` 收到三個以上回答時，CLI 還會把 prompt 和回答送給以 Gemini 為後端的評分程式（外部的 `decide.py`，有裝才會跑），並列出誰持不同意見。不要的話加 `--no-score`。
 
-## 授權
+## 免費方案最麻煩
 
-MIT 授權。請見 [LICENSE](LICENSE)。
+免費模型會卡住、消失（HTTP 404，終止支援後回 410），或只回推理過程。2026-12-12 那次檢查，OpenRouter 鏈上五個模型有四個不見了，OpenCode 鏈上五個少了三個。所以每個免費引擎都有一條備援鏈，而且有測試保證 OpenRouter 鏈和 NIM 鏈不共用模型家族（同一個聲音不會算兩票）。鏈裡的順序是這樣排的：在程式裡埋 bug，看誰抓得到：
+
+<img src="docs/img/free-models-review.png" width="760" alt="免費模型審查埋了 7 個 bug 的程式：有回答的都找到 6 或 7 個，耗時 12 到 43 秒">
+
+同一份 prompt、每個模型只跑一次：拿來排備援順序夠用，不能當模型排名。橘色是七個全找到。
+
+另一個麻煩是慢。2026-12-19，`opencode` 讓一次九引擎的執行拖到 4:30（三個模型各等滿 90 秒），其他引擎 2:00 就全部結束了。現在兩個低階免費引擎的上限是 120 秒。我也做了「三分之二的引擎回答後，就砍掉還沒回的」這個機制，做完還是預設關掉：我寧可等到答案。
+
+配額錯誤訊息有寫重置時間的話，就記一把鎖，時間到之前的執行都跳過該引擎（`--locks`、`--unlock`）。另外，不認得的 `--flag` 現在直接報錯，因為有一次 `consult --help` 把 "--help" 當 prompt 送給了整個小組。
+
+## 其他文件
+
+- [docs/engines.zh-TW.md](docs/engines.zh-TW.md)：每個引擎的金鑰、備援鏈與逾時。
+- [docs/consult-cli.zh-TW.md](docs/consult-cli.zh-TW.md)：旗標、第二輪、辯論模式、配額鎖、更新檢查。
+- [docs/configuration.zh-TW.md](docs/configuration.zh-TW.md)：環境變數。
+- [docs/cli-json.md](docs/cli-json.md)：`--json` 的輸出格式。
+- [docs/bridges.zh-TW.md](docs/bridges.zh-TW.md)：三個 MCP 伺服器，其中 `copilot-bridge` 與 `codex-bridge` 是舊版。
+- [docs/why.zh-TW.md](docs/why.zh-TW.md)：這個小組在我工作流程裡的位置。
+
+還沒解決的：NIM 免費試用依 NVIDIA API Trial Terms 只能拿來評估，它的模型清單含有金鑰呼叫不到的模型，卡在免費佇列的模型大約 300 秒就失敗。
+
+## 來源與授權
+
+`agy-bridge-vendored/` 是 Shahzaib 的 [agy-bridge](https://github.com/sshahzaiib/agy-bridge)（MIT）加上本地修補，改了哪些列在 [PATCHES.md](agy-bridge-vendored/PATCHES.md)。其餘部分採 MIT 授權，見 [LICENSE](LICENSE)。

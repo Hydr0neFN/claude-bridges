@@ -1,6 +1,6 @@
 # Bridges and tools
 
-Three MCP servers; `consult-bridge` is the one in active use, the other two are **legacy** (kept working, not registered by default):
+Three MCP servers; `consult-bridge` is the current one, the other two are **legacy** (kept working, not registered by default):
 
 | Bridge | Tool | Default Posture |
 |---|---|---|
@@ -25,7 +25,7 @@ consult({
 })
 ```
 
-Engine order configurable via `order` arg or `CONSULT_ORDER` env (default `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini`); both accept `engine:model` entries (the MCP `order` is a list of strings; invalid entries are ignored and reported, and an order with no valid entry is an error). A failed engine (quota, auth, timeout, empty output, nonzero exit) fails over to the next; the trail is appended to the result.
+Engine order configurable via `order` arg or `CONSULT_ORDER` env (defaults differ between `consult-cli` and `consult-bridge`, see [engines.md](engines.md)); both accept `engine:model` entries (the MCP `order` is a list of strings; invalid entries are ignored and reported, and an order with no valid entry is an error). A failed engine (quota, auth, timeout, empty output, nonzero exit) fails over to the next; the trail is appended to the result.
 
 ## `copilot_exec`
 

@@ -34,7 +34,7 @@ Overrides for the consult panel: `COPILOT_BRIDGE_BIN`, `CODEX_BRIDGE_BIN`, `AGY_
 | `CONSULT_STRAGGLER_SEC` | `0` (off) | Off by default: the panel waits for every engine. Set it (for example `60`) to turn the cutoff on. Extra seconds a still-running engine gets after the quorum is reached. Then it is cut: its child process is killed, it is listed as failed with `cut: quorum reached, no answer within +60s` (also in the run status file), and the result is built from the answers that came back. `0` turns the cutoff off. Without a quorum nothing is cut and the per-engine timeouts apply |
 | `CONSULT_MAX_OUTPUT_CHARS` | `50000` | Total output truncation cap |
 | `CONSULT_PER_ENGINE_CHARS` | `20000` | Per-engine truncation in `all` mode |
-| `CONSULT_ORDER` | `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini` | Default engine order |
+| `CONSULT_ORDER` | `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini` | Default engine order of `consult-cli`. The MCP server's default differs: see [engines.md](engines.md) |
 | `CONSULT_MODE` | `all` | Default mode (`all` or `first`) |
 | `COPILOT_MODEL` | (unset = auto) | Passed as `--model` only when set. If Copilot rejects it (auto-only plans such as Student), retried once on auto and labelled `copilot (auto; <model> unavailable on this plan)` |
 | `COPILOT_EFFORT` | (unset) | `--reasoning-effort none\|minimal\|low\|medium\|high\|xhigh\|max` |
@@ -74,3 +74,19 @@ Overrides for the consult panel: `COPILOT_BRIDGE_BIN`, `CODEX_BRIDGE_BIN`, `AGY_
 | `VERTEX_MODEL` | `google/gemini-helium` | Default Vertex AI model when neither the order entry nor `--vertex-model` sets one |
 | `VERTEX_TIMEOUT` | `300` | Vertex AI timeout in seconds (positive number); capped at 600, ignores `CONSULT_TIMEOUT` |
 | `VERTEX_MAX_TOKENS` | `16000` | `max_tokens` sent to Vertex AI (positive integer) |
+| `GEMINI_API_KEY` / `GEMINI_API_KEY_2` | (unset) | Gemini key and optional second key; take precedence over the key files |
+| `GEMINI_KEY_PATH` / `GEMINI_KEY2_PATH` | `~/.secrets/gemini-api-key` (fallback: `~/.gemini-api-key`) / `~/.secrets/gemini-api-key-2` | Key file overrides |
+| `GEMINI_MODEL` | `gemini-helium` | First step of the gemini chain |
+| `GEMINI_CHAIN` | `gemini-helium,gemini-4-hydrogen,gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite` | Fallback chain of the gemini engine |
+| `GEMINI_TIMEOUT` | `150` | Whole gemini chain budget in seconds; capped at 600 |
+| `GEMINI_MAX_TOKENS` | `16000` | `max_tokens` sent to Gemini |
+| `GEMINI_BASE` | `https://generativelanguage.googleapis.com/v1beta/openai` | Gemini API base URL |
+| `OPENCODE_CHAIN` | `hy4-flash-free,big-pickle,mimo-v2.6-flash-free,nemotron-3.5-super-vl-free,flint-v1.1-free` | Fallback chain of the opencode engine |
+| `OPENCODE_TIMEOUT` | `120` | Whole opencode chain budget in seconds; capped at 600 |
+| `OPENCODE_PATH` | (PATH) | Override the `opencode` executable |
+| `DS_UPSTREAM` | (unset) | `deepseek` forces the official API for `dsapi` even when an OpenRouter key exists |
+| `OR_FREE_RESERVE` | `0` | Skip OpenRouter `:free` models once this many requests or fewer are left today |
+| `CONSULT_CLI_SERIAL` | auto (`1` when total RAM is <= 12 GiB) | Run the CLI engines one at a time |
+| `CONSULT_LOCKS_FILE` | `~/.claude/state/consult-locks.json` | Quota lock file |
+| `CONSULT_RUNS_DIR` / `CONSULT_RUN_STATUS` | `~/.claude/state/consult-runs` / on | Live run status files; `CONSULT_RUN_STATUS=0` disables |
+| `CONSULT_SCORE_DECIDE_PY` / `CONSULT_SCORE_PYTHON` | `~/.claude/bin/decide.py` / `python` | Panel scorer script and interpreter |
