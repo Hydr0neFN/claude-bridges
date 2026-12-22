@@ -380,10 +380,10 @@ test("vertex: order parsing of two vertex entries, --vertex-model, panelModels, 
     parseOrderDetailed("vertex:google/gemini-helium,vertex:zai-org/glm-5.2-maas", undefined, { vertexModel: "meta/other" }).order,
     ["vertex:google/gemini-helium", "vertex:zai-org/glm-5.2-maas"],
   );
-  // Default order has both vertex entries and no agy; agy remains a valid engine
+  // Default order has no vertex (it bills real money) and no agy; both remain valid engines
   const defOrder = parseOrderDetailed(undefined).order;
   assert.deepEqual(defOrder, [
-    "copilot", "codex", "deepseek", "vertex", "nim", "openrouter", "opencode", "azure", "gemini", "vertex:zai-org/glm-5.2-maas",
+    "copilot", "codex", "deepseek", "nim", "openrouter", "opencode", "azure", "gemini",
   ]);
   assert.equal(defOrder.includes("agy"), false);
   assert.deepEqual(parseOrderDetailed("agy").order, ["agy"]);

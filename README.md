@@ -41,7 +41,7 @@ The CLI costs nothing until you call it. The same panel also runs as an MCP serv
 Two defaults differ, so check before you rely on them:
 
 - CLI: `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini`
-- MCP server: no `agy`, but two `vertex` entries, which bill a Google Cloud account if you have a key file for it. Set `CONSULT_ORDER` to choose.
+- MCP server: the same list without `agy`. Set `CONSULT_ORDER` to choose.
 
 In `--mode all` with three or more answers, the CLI also sends the prompt and answers to a Gemini-based scorer (an external `decide.py`, if present) and prints who disagrees. `--no-score` turns that off.
 

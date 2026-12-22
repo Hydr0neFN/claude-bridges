@@ -16,10 +16,10 @@
 | `dsapi` | DeepSeek 官方 API，僅限 flash 模型（HTTP，非 CLI） | 按量計費（便宜）；**選用（不在預設順序中）**，但同時是 `deepseek` 的自動備援 |
 | `gemini` | Google Gemini API（OpenAI 相容端點，HTTP，非 CLI） | Google AI Studio 免費方案金鑰（依序找 `GEMINI_API_KEY`、`GEMINI_KEY_PATH`、`~/.secrets/gemini-api-key`，找不到再用 `~/.gemini-api-key`）；也可以另外放第二把金鑰（依序找 `GEMINI_API_KEY_2`、`GEMINI_KEY2_PATH`、`~/.secrets/gemini-api-key-2`），第一把回 401/403/429 時，改用第二把重試同一個模型；僅傳 prompt；列入預設順序；順序裡沒有 `gemini` 時，它是 `agy` 的自動備援 |
 | `azure` | Azure OpenAI 聊天補全（HTTP，非 CLI） | Azure 訂閱金鑰（`AZURE_OPENAI_KEY` 或 `~/.secrets/azure-openai-key`，備援為 `~/.azure-openai-key`）加端點（`AZURE_OPENAI_ENDPOINT` 或 `~/.azure-openai-endpoint`）；`AZURE_REASONING_EFFORT` 預設為 `high`（`none` 則省略）；列入預設順序（在 `opencode` 之後）；單一模型、無備援鏈；僅傳 prompt |
-| `vertex` | Google Cloud Vertex AI OpenAI 相容端點，location `global`（HTTP，非 CLI） | GCP 服務帳號金鑰檔 `~/.secrets/gcp-vertex-key.json`（備援為 `~/.gcp-vertex-key.json`；可用 `VERTEX_KEY_FILE` 覆寫；專案由 `VERTEX_PROJECT` 或金鑰檔中的 `project_id` 取得）；模型格式 `<publisher>/<model>`，預設 `google/gemini-helium`；只在 MCP 伺服器的預設順序裡（`vertex:google/gemini-helium` 與 `vertex:zai-org/glm-5.2-maas`；2026-11-29 起因為會實際扣款，從 `consult-cli` 的預設移除）；每次呼叫單一模型、無備援鏈；僅傳 prompt |
+| `vertex` | Google Cloud Vertex AI OpenAI 相容端點，location `global`（HTTP，非 CLI） | GCP 服務帳號金鑰檔 `~/.secrets/gcp-vertex-key.json`（備援為 `~/.gcp-vertex-key.json`；可用 `VERTEX_KEY_FILE` 覆寫；專案由 `VERTEX_PROJECT` 或金鑰檔中的 `project_id` 取得）；模型格式 `<publisher>/<model>`，預設 `google/gemini-helium`；會實際扣款，所以不在任何預設順序裡，要用就自己指定（2026-11-29 從 `consult-cli` 的預設移除，2026-12-22 從 MCP 的預設移除）；每次呼叫單一模型、無備援鏈；僅傳 prompt |
 
 預設順序有兩套。`consult-cli` 是 `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini`；MCP 的 `consult-bridge` 是
-`copilot,codex,deepseek,vertex:google/gemini-helium,nim,openrouter,opencode,azure,gemini,vertex:zai-org/glm-5.2-maas`（`lib/args.js`）。
+`copilot,codex,deepseek,nim,openrouter,opencode,azure,gemini`（`lib/args.js`）。
 `CONSULT_ORDER` 兩邊都能覆寫。
 
 `agy` 的 Google AI Plus 配額很少，建議每次審查只呼叫一次。
