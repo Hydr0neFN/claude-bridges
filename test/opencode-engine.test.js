@@ -153,8 +153,10 @@ test("opencode: a hanging model times out and the chain steps on", async () => {
 
 test("opencode: not installed -> NotInstalled failure, no crash", async () => {
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), "oc-empty-"));
-  assert.throws(() => resolveOpenCode({ env: { PATH: empty }, platform: "linux" }), NotInstalledError);
-  const r = await ENGINES.opencode({ prompt: "hi", env: { PATH: empty, OPENCODE_PATH: "" } });
+  // Off win32 the lookup also tries fixed install dirs (/opt/homebrew/bin ...), so hide a real opencode there.
+  const exists = (p) => p.startsWith(empty) && fs.existsSync(p);
+  assert.throws(() => resolveOpenCode({ env: { PATH: empty }, platform: "linux", exists }), NotInstalledError);
+  const r = await ENGINES.opencode({ prompt: "hi", env: { PATH: empty, OPENCODE_PATH: "" }, exists });
   assert.equal(r.ok, false);
   assert.match(r.reason, /not installed/);
 });
