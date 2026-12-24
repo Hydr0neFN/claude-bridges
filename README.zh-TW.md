@@ -70,4 +70,4 @@ npm test
 
 ## 來源與授權
 
-`agy-bridge-vendored/` 是 Shahzaib 的 [agy-bridge](https://github.com/sshahzaiib/agy-bridge)（MIT）加上本地修補，改了哪些列在 [PATCHES.md](agy-bridge-vendored/PATCHES.md)。其餘部分採 MIT 授權，見 [LICENSE](LICENSE)。
+`agy-bridge-vendored/` 是 Shahzaib 的 [agy-bridge](https://github.com/sshahzaiib/agy-bridge)（MIT）加上本地修補，改了哪些列在 [PATCHES.md](agy-bridge-vendored/PATCHES.md)。其餘部分採 Apache-2.0 授權，見 [LICENSE](LICENSE)。此次變更之前的版本仍可依 MIT 授權使用。
