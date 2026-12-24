@@ -493,3 +493,13 @@ one hidden console. POSIX unchanged (process-group kill still works).
 **Verified.** `verify-chains.mjs` ALL CHECKS PASS (new check for this line); fresh stdio MCP client:
 `delegate` with a shell tool call (`whoami`) returned the right output; `delegate_async` +
 `job_cancel` took `agy.exe` 1 → 0. Takes effect after the MCP server restarts.
+
+## 11. zod 4 and vitest 4 for known security holes (2026-12-24)
+
+**Change.** `package.json` only: `zod` `^3.24.0` -> `^4.6.6`, `vitest` `^3.0.0` -> `^4.1.11` (dev; this
+copy ships no tests). `dist/` is unchanged. A rebase onto upstream must keep these floors unless
+upstream's are already higher.
+
+**Verified.** `tools/list` over stdio with zod 3.25.76 and with zod 4.6.7 (the root install, SDK
+1.32.2): same 10 tools, names, types, required lists and descriptions. The one difference: the input
+schemas no longer declare `additionalProperties: false`. No tool was called. vitest 4 was not run here.
