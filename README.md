@@ -70,4 +70,4 @@ Still open: NIM's free trial is for evaluation only under NVIDIA's API Trial Ter
 
 ## Credits and license
 
-`agy-bridge-vendored/` is a patched copy of [agy-bridge](https://github.com/sshahzaiib/agy-bridge) by Shahzaib (MIT); the patches are listed in [PATCHES.md](agy-bridge-vendored/PATCHES.md). Everything else is MIT, see [LICENSE](LICENSE).
+`agy-bridge-vendored/` is a patched copy of [agy-bridge](https://github.com/sshahzaiib/agy-bridge) by Shahzaib (MIT); the patches are listed in [PATCHES.md](agy-bridge-vendored/PATCHES.md). Everything else is Apache-2.0, see [LICENSE](LICENSE). Versions before this change stay available under MIT.
