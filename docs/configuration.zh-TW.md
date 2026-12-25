@@ -34,7 +34,7 @@ consult 小組的覆寫變數：`COPILOT_BRIDGE_BIN`、`CODEX_BRIDGE_BIN`、`AGY
 | `CONSULT_STRAGGLER_SEC` | `0`（關閉） | 預設關閉，panel 會等每個引擎回覆；要開就設一個秒數（例如 `60`）。湊到 quorum 之後，還沒回的引擎可以再多跑這麼多秒，時間到就截斷：砍掉它的子行程，在結果裡標成失敗（理由 `cut: quorum reached, no answer within +60s`，執行狀態檔也會記），用已經回來的答案出結果。如果一直沒湊到 quorum，就不截斷，照各引擎自己的逾時處理 |
 | `CONSULT_MAX_OUTPUT_CHARS` | `50000` | 總輸出超過這個字數就截斷 |
 | `CONSULT_PER_ENGINE_CHARS` | `20000` | `all` 模式下各引擎截斷字數 |
-| `CONSULT_ORDER` | `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini` | `consult-cli` 的預設引擎順序。MCP 伺服器的預設不同，見 [engines.zh-TW.md](engines.zh-TW.md) |
+| `CONSULT_ORDER` | `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini` | `consult-cli` 的預設引擎順序。MCP 伺服器的預設不同，見 [engines.zh-TW.md](engines.zh-TW.md) |
 | `CONSULT_MODE` | `all` | 預設模式（`all` 或 `first`） |
 | `COPILOT_MODEL` | （未設 = auto） | 僅在設定時以 `--model` 傳入。若 Copilot 拒絕（如 Student 方案僅支援 auto），會改用 auto 重試一次並標示為 `copilot (auto; <model> unavailable on this plan)` |
 | `COPILOT_EFFORT` | （未設） | `--reasoning-effort none\|minimal\|low\|medium\|high\|xhigh\|max` |
