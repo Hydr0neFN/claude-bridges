@@ -55,6 +55,8 @@ Overrides for the consult panel: `COPILOT_BRIDGE_BIN`, `CODEX_BRIDGE_BIN`, `AGY_
 | `NIM_MAX_TOKENS` | `8192` | `max_tokens` sent to NIM |
 | `NIM_TIMEOUT` | `600` | NIM timeout in seconds (positive number); capped at 600, ignores `CONSULT_TIMEOUT`. MCP registrations need `"timeout": 660000` or more to use all of it |
 | `NIM_MODELS_CHECK_DAYS` | `14` | Interval of the NIM new-model check (positive number of days) |
+| `CONSULT_EXTRA_MODELS` | `8` | Number of extra free LLM panel members appended to the default order (`0` disables); excludes only models with the same normalised name as one already in the panel (engine defaults and chains); ranked by the Artificial Analysis Intelligence Index (artificialanalysis.ai via OpenRouter), with new families filling slots first (healthy, then by score) and same-family models filling remaining free slots; unscored models qualify when their refresh probe returns HTTP 200 with non-empty text; non-LLM ids excluded before probing; re-ordered from cached health on every read, refreshed every 14 days (at most 8 probes in flight) |
+| `CONSULT_EXTRA_TIMEOUT` | `180` | Per-member timeout in seconds for extra `nim:` / `opencode:` panel members and parallel refresh probes; normal `nim` and `openrouter` entries keep their own timeouts |
 | `OPENROUTER_API_KEY` | (unset) | OpenRouter key; takes precedence over the key file |
 | `OPENROUTER_KEY_PATH` | `~/.secrets/openrouter-key` (fallback: `~/.openrouter-key`) | Key file override when `OPENROUTER_API_KEY` is unset (the first `sk-or-...` token is used) |
 | `OPENROUTER_MODEL` | `meta/muse-ember-1.1:free` | Default OpenRouter model when neither the order entry nor `--openrouter-model` sets one (first step of the fallback chain) |

@@ -43,6 +43,8 @@ Two defaults differ, so check before you rely on them:
 - CLI: `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle`
 - MCP server: the same list without `agy` and `kaggle`. Set `CONSULT_ORDER` to choose.
 
+On default-order CLI runs (no `--order` or `CONSULT_ORDER`), `consult-cli` also appends up to `CONSULT_EXTRA_MODELS` (default `8`, `0` disables) extra free LLM members (`nim:<id>` / `opencode:<name>`), excluding only exact same-model matches (normalised name) with the panel defaults and chains. Picks are ranked by the Artificial Analysis Intelligence Index (scores from artificialanalysis.ai via OpenRouter; unscored models qualify if their refresh probe returns HTTP 200 with non-empty text; non-LLM ids are excluded before probing), filling new families first (healthy, then by score) and then same-family models for remaining free slots, with a per-member timeout of `CONSULT_EXTRA_TIMEOUT` (default `180` s), per-run health tracking (timeouts demote for 7 days; 404/410/unavailable are skipped until the next successful refresh; no refresh needed to re-order), and background refresh probes capped at 8 in flight every 14 days (`--check-extra-models`, `--refresh-extra-models`). After a run, any family with 2+ successful answers prints `[consult] same family, 1 vote shared: <label> (0.5), <label> (0.5)` (also recorded in `--out-dir`'s `_done` file and `--json`'s `data.same_family`).
+
 In `--mode all` with three or more answers, the CLI also sends the prompt and answers to a Gemini-based scorer (an external `decide.py`, if present) and prints who disagrees. `--no-score` turns that off.
 
 ## The free tier is the hard part

@@ -43,6 +43,8 @@ npm test
 - CLI：`copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle`
 - MCP 伺服器：同一份清單，但沒有 `agy` 和 `kaggle`。要改就設 `CONSULT_ORDER`。
 
+CLI 使用預設順序執行時（沒有 `--order` 也沒有 `CONSULT_ORDER`），`consult-cli` 也會附加最多 `CONSULT_EXTRA_MODELS` 個（預設 `8`，`0` 關閉）免費 LLM 成員（`nim:<id>` / `opencode:<name>`），只排除正規化名稱與小組既有預設模型和備援鏈相同的同模型項目。排序依 Artificial Analysis Intelligence Index（分數來自 artificialanalysis.ai，經由 OpenRouter 取得；未評分模型若更新探測回傳 HTTP 200 且含非空文字內容即可入選；探測前會先排除非 LLM 名稱），先選尚未出現在小組或入選名單中的新家族（先健康、再依分數），剩餘空位再由同家族模型遞補；每個額外成員的逾時時間由 `CONSULT_EXTRA_TIMEOUT` 控制（預設 `180` 秒）；每次執行都會即時記錄健康狀態（逾時會降權 7 天，404/410/模型不可用則先略過直到下次成功更新，無需重新整理即可改變排序），並每 14 天在背景更新一次（同時最多 8 個探測；`--check-extra-models`、`--refresh-extra-models`）。執行結束後，若同家族有 2 個以上成功回覆，這個家族只算一票、由這些成員平分，並印出 `[consult] same family, 1 vote shared: <label> (0.5), <label> (0.5)`（也會寫入 `--out-dir` 的 `_done` 檔與 `--json` 的 `data.same_family`）。
+
 `--mode all` 收到三個以上回答時，CLI 還會把 prompt 和回答送給以 Gemini 為後端的評分程式（外部的 `decide.py`，有裝才會跑），並列出誰持不同意見。不要的話加 `--no-score`。
 
 ## 免費方案最麻煩

@@ -14,7 +14,7 @@
 //        --ignore-locks: run engines even while quota-locked (and write no new locks); consult --locks | --unlock <engine|all>
 //        (an engine that reports a usage/quota limit is locked until its reset time, state in ~/.claude/state/consult-locks.json)
 //        consult --round2 <round-1 out-dir>   (round 2: answering engines see each other's round-1 answers, critique, may revise; writes <dir>/round2/, prints a dissent block)
-//        consult --check-updates | --update | --check-nim-models | --refresh-nim-models
+//        consult --check-updates | --update | --check-nim-models | --refresh-nim-models | --check-extra-models | --refresh-extra-models
 //        Live run status: ~/.claude/state/consult-runs/<startedAt>-<pid>.json (env CONSULT_RUNS_DIR, CONSULT_RUN_STATUS=0 to disable)
 
 import fs from "node:fs";
@@ -30,12 +30,22 @@ import { checkUpdates, spawnRefresh, settle, applyUpdates, formatFooter } from "
 import { readRound1, buildRound2Prompt, dissentBlock } from "./lib/round2.js";
 import { withLocks, activeLocks, unlock, localTime } from "./lib/locks.js";
 import { peekNimModels, refreshNimModels, formatNimNotice, nimNoticeGate, orderUsesNim } from "./lib/nim-models.js";
+import {
+  peekExtraModels,
+  refreshExtraModels,
+  pickExtraModels,
+  extraModelsLimit,
+  extraTimeoutSec,
+  recordExtraHealth,
+  flushExtraHealth,
+  sameFamilyLines,
+} from "./lib/extra-models.js";
 import { createRunStatus, pruneRuns, runStatusDir, trackRun } from "./lib/run-status.js";
 
 const TIMEOUT_SEC = Number(process.env.CONSULT_TIMEOUT) || 300;
 
 const USAGE =
-  'usage: consult "<prompt>" | --prompt-file <path|-> [--mode all|first] [--order copilot,codex] [--cwd <dir>] [--out-dir <dir>] [--topic "<short title>"] [--no-score] [--score] [--nim-model M] [--openrouter-model M] [--dsapi-model M] [--gemini-model M] [--azure-model M] [--vertex-model M] [--kaggle-model M] | --debate <spec.json> --out-dir <dir> | --check-updates | --update | --check-nim-models | --locks | --unlock <engine>\n' +
+  'usage: consult "<prompt>" | --prompt-file <path|-> [--mode all|first] [--order copilot,codex] [--cwd <dir>] [--out-dir <dir>] [--topic "<short title>"] [--no-score] [--score] [--nim-model M] [--openrouter-model M] [--dsapi-model M] [--gemini-model M] [--azure-model M] [--vertex-model M] [--kaggle-model M] | --debate <spec.json> --out-dir <dir> | --check-updates | --update | --check-nim-models | --check-extra-models | --refresh-extra-models | --locks | --unlock <engine>\n' +
   '       scoring is default for --mode all (--no-score to disable; --score is a no-op alias); with --out-dir, stdout is compact and full answers are in --out-dir files\n' +
   '       kaggle: each prompt is stored as a private task in your Kaggle account; it stops when the daily or monthly quota is used up';
 
@@ -48,6 +58,13 @@ export function parseCliArgs(argv) {
   }
   const noScore = hasNoScore && (!args.score || argv.lastIndexOf("--no-score") > argv.lastIndexOf("--score"));
   return { ...args, noScore };
+}
+
+/** Return per-call runSpec options, applying `extraTimeout` only to extra panel members. */
+export function optsForSpec(spec, baseOpts, extraSet, extraTimeout = extraTimeoutSec()) {
+  if (!extraSet?.has(spec)) return baseOpts;
+  const { engine } = parseSpec(spec);
+  return { ...baseOpts, [engine]: { ...baseOpts[engine], timeoutSec: extraTimeout } };
 }
 
 /** Scoring is default-on for --mode all unless --no-score is given; --mode first never scores. */
@@ -66,8 +83,8 @@ export function formatDisagreementsFallback(score) {
   return `Disagreements:\n${lines.join("\n")}`;
 }
 
-export function formatCompactScoredOutput({ summary, score, answers, outDir }) {
-  const parts = [summary];
+export function formatCompactScoredOutput({ summary, score, answers, outDir, familyLines = [] }) {
+  const parts = [familyLines.length ? `${summary}\n${familyLines.join("\n")}` : summary];
   const scoreOut = formatScoreOutput(score, answers);
   if (scoreOut) parts.push(scoreOut);
   if (!scoreOut.includes("Disagreeing points:")) {
@@ -98,6 +115,18 @@ async function cliEntry() {
     else if (cache?.error) console.log(`[consult] NIM: check failed: ${cache.error}`);
     else console.log(formatNimNotice(cache) || `[consult] NIM: no new models (${cache?.seen.length ?? 0} known)`);
     // Only a listing failure in THIS run is an error; a stale error in the cache must not fail a no-key run.
+    process.exit(skipped === null && cache?.error ? 1 : 0);
+  } else if (args.refreshExtraModels) {
+    // Detached-refresh entry point: throttled, silent, writes only the cache.
+    await refreshExtraModels().catch(() => {});
+    process.exit(0);
+  } else if (args.checkExtraModels) {
+    const { skipped, cache } = await refreshExtraModels({ force: true });
+    const picks = pickExtraModels(cache, extraModelsLimit());
+    if (skipped === "disabled") console.log("[consult] extra models: disabled (CONSULT_EXTRA_MODELS=0)");
+    else if (cache?.error) console.log(`[consult] extra models: check failed: ${cache.error}`);
+    else if (!picks.length) console.log("[consult] extra models: none picked");
+    else for (const p of picks) console.log(`${p.spec} ${p.score ?? "unscored"}`);
     process.exit(skipped === null && cache?.error ? 1 : 0);
   } else if (args.locks || args.unlock) {
     if (args.unlock) {
@@ -143,6 +172,7 @@ async function main(args) {
   }
 
   // 2026-11-29 (owner): Vertex removed from the default panel (GCP billed real money beyond the credit; a budget is no cap). agy back in.
+  const isDefaultOrder = !args.order && !process.env.CONSULT_ORDER;
   const rawOrder = args.order || process.env.CONSULT_ORDER || defaultOrder();
   // A retired engine is a hard usage error, not a silent drop (parseOrderDetailed still drops unknown entries).
   const retiredEntry = retiredInOrder(rawOrder);
@@ -168,6 +198,18 @@ async function main(args) {
     jsonFail("USAGE", "no valid engine in the order");
     process.exit(2);
   }
+  // Only default-order runs append cached extra models (and trigger a detached refresh when stale).
+  const extraSet = new Set();
+  if (isDefaultOrder && !args.debate && !args.round2) {
+    const extras = peekExtraModels();
+    for (const { spec } of extras) {
+      if (!order.includes(spec)) {
+        order.push(spec);
+        extraSet.add(spec);
+      }
+    }
+  }
+  const extraTimeout = extraTimeoutSec();
 
   // A stale cache is refreshed by a detached child; the footer only ever uses the cached result.
   const updates = checkUpdates({ detach: spawnRefresh });
@@ -213,6 +255,7 @@ async function main(args) {
   // Resolves true once the stream has flushed `text` (a write to a closed pipe reports false).
   const write = (stream, text) => new Promise((resolve) => stream.write(text, (err) => resolve(!err)));
   const finish = async (code) => {
+    await flushExtraHealth();
     const nimGate = nimCache ? nimNoticeGate(nimCache) : null; // at most 3 shows a day (shared throttle file)
     // dsapi soft alarm: only for runs that can call the official API (dsapi listed, or deepseek falling back to it).
     const dsapiNote = order.some((s) => /^(dsapi|deepseek)(:|$)/.test(s)) ? dsapiUsageNotice() : null;
@@ -294,7 +337,14 @@ ${tally}`);
   }
 
   const status = startStatus({ kind: mode === "first" ? "first" : "all", question: prompt, order, rounds: 1 });
-  const run = (name) => trackRun(status, name, () => runLocked(name, { prompt, cwd, timeoutSec: TIMEOUT_SEC }, opts)).then((r) => (ran.push(r), r));
+  const run = (name) =>
+    trackRun(status, name, () =>
+      runLocked(name, { prompt, cwd, timeoutSec: TIMEOUT_SEC }, optsForSpec(name, opts, extraSet, extraTimeout)),
+    ).then((r) => {
+      ran.push(r);
+      if (mode === "first" && extraSet.has(name)) recordExtraHealth(name, r);
+      return r;
+    });
 
   if (mode === "first") {
     if (args.score) console.error("[consult] --score ignored (only supported in --mode all)");
@@ -327,8 +377,10 @@ ${tally}`);
     outDir: args.outDir,
     json: args.json,
     scoreWanted: shouldScorePanel({ mode, noScore: args.noScore }),
+    models: panelModels(args),
   }, {
     endStatus: (msg) => status.end(msg),
+    onExtraSettle: (name, r) => (extraSet.has(name) ? recordExtraHealth(name, r) : undefined),
   });
   return finish(exitCode);
 }
@@ -342,6 +394,7 @@ export async function executeModeAll(
     outDir = null,
     json = false,
     scoreWanted = true,
+    models = {},
   },
   deps = {},
 ) {
@@ -350,6 +403,7 @@ export async function executeModeAll(
   const writeResult = deps.writeEngineResult || writeEngineResult;
   const writeDoneFn = deps.writeDone || writeDone;
   const endStatus = deps.endStatus || (() => {});
+  const onExtraSettle = deps.onExtraSettle;
   const outLog = deps.log || ((s) => console.log(s));
   const errLog = deps.error || ((s) => console.error(s));
 
@@ -363,7 +417,8 @@ export async function executeModeAll(
     order,
     run,
     serial,
-    onSettle: (name, r) => {
+    onSettle: async (name, r) => {
+      if (onExtraSettle) await onExtraSettle(name, r);
       const section = formatSection(r);
       if (compact) settledSections.push(section);
       else if (!json) outLog(section);
@@ -372,6 +427,8 @@ export async function executeModeAll(
   });
   const summary = summaryLine(results);
   const failMsg = summary ? null : `consult: all engines failed.\n${results.map((r) => `- ${r.engine}: ${r.reason}`).join("\n")}`;
+  const familyLines = summary ? sameFamilyLines(results, models) : [];
+  const doneText = familyLines.length ? `${summary}\n${familyLines.join("\n")}` : (summary || failMsg);
   endStatus(summary || failMsg);
   const answers = summary && scoreWanted ? results.filter((r) => r.ok).map((r) => ({ engine: r.engine, text: r.body ?? "" })) : null;
   let score = null;
@@ -386,12 +443,12 @@ export async function executeModeAll(
     }
   }
   if (json) {
-    const env = runEnvelope({ mode: "all", results, outDir: outDir || undefined });
+    const env = runEnvelope({ mode: "all", results, outDir: outDir || undefined, models });
     if (score) {
       const { table: _table, ...scoreData } = score;
       env.data.score = scoreData;
     }
-    if (outDir) writeDoneFn(outDir, summary || failMsg);
+    if (outDir) writeDoneFn(outDir, doneText);
     if (!summary) errLog(failMsg);
     outLog(JSON.stringify(env));
     return summary ? 0 : 1;
@@ -402,11 +459,11 @@ export async function executeModeAll(
     errLog(failMsg);
     return 1;
   }
-  if (outDir) writeDoneFn(outDir, summary);
+  if (outDir) writeDoneFn(outDir, doneText);
   if (compact && score?.ok) {
     let compactText = null;
     try {
-      compactText = formatCompactScoredOutput({ summary, score, answers, outDir });
+      compactText = formatCompactScoredOutput({ summary, score, answers, outDir, familyLines });
     } catch {
       errLog("[consult] score skipped: format error");
     }
@@ -418,7 +475,7 @@ export async function executeModeAll(
   if (compact) {
     for (const section of settledSections) outLog(section);
   }
-  outLog(`---\n${summary}`);
+  outLog(`---\n${doneText}`);
   if (score) {
     if (score.ok) outLog(`\n${formatScoreOutput(score, answers)}`);
     else errLog(`[consult] score skipped: ${score.reason}`);

@@ -175,4 +175,22 @@ NIM 經常新增模型，因此只要存在 NIM 金鑰，使用到 `nim` 的 con
 - `node consult-cli.js --refresh-nim-models` 在處理程序內執行受節流限制的檢查，不輸出任何內容，只寫入快取
   （背景的分離式更新與外部 hook 都是呼叫此旗標）。
 
+### 依 Artificial Analysis 排名的額外小組成員
+
+在 CLI 使用預設順序執行時（沒有 `--order` 也沒有 `CONSULT_ORDER`），`consult-cli` 會把快取中最多
+`CONSULT_EXTRA_MODELS` 個（預設 `8`，設為 `0` 關閉）額外的免費 LLM 成員（`nim:<id>` 與 `opencode:<name>`）附加在順序後方。
+分數來源為 [artificialanalysis.ai](https://artificialanalysis.ai)（經由 OpenRouter 的 `GET https://openrouter.ai/api/v1/models` 取得，免驗證，欄位 `benchmarks.artificial_analysis.intelligence_index`）。候選名單來自 NIM `GET /v1/models`（沒有 NIM 金鑰時略過）與 `opencode models` 中符合 `opencode/<name>-free` 的項目（不使用付費模型）。探測前會先依名稱排除非 LLM 模型（不分大小寫的子字串比對：`embed`、`rerank`、`guard`、`safety`、`reward`、`parse`、`ocr`、`tts`、`asr`、`whisper`、`translate`、`video`、`detector`、`decision`、`decider`、`pii`、`gliner`、`calibration`、`vision`、`vlm`、`vila`、`neva`、`fuyu`、`deplot`、`kosmos`、`clip`，以及既有非對話條件），以及正規化名稱與小組既有模型（各引擎預設值與備援鏈）相同的**同模型**項目；不再直接排除整個家族，改以「新家族優先補位」處理，因為排進去的模型不一定每個都會回覆。
+
+- 更新時會以 `CONSULT_EXTRA_TIMEOUT`（預設 `180` 秒）探測符合資格的候選模型，**同時最多 8 個請求**。有分數的模型維持原本的探測規則；**未評分模型**（沒有 Artificial Analysis 分數）只有在更新探測回傳 HTTP 200 且含非空文字內容時才符合資格（逾時或 429 不算）。快取 `~/.cache/claude-bridges/extra-models.json`（或 `$CLAUDE_BRIDGES_CACHE_DIR/extra-models.json`）會記錄 `{spec, score, vendor, stem}`（未評分模型的 `score` 為 `null`）與健康狀態 `health: {spec: {timeoutAt?, goneAt?}}`，成功更新時會清除先前的 `goneAt`。每 14 天在背景分離式處理程序中更新一次；失敗時於 1 天後重試，抓取分數失敗會保留原有的 `candidates` 與 `health`。沒有快取時照常執行、不加額外成員。
+- 入選名單於每次讀取快取時即時計算（健康狀態改變後不需重新整理）：先排除有 `goneAt` 的模型與同模型項目，依健康層級排序（健康的有分數模型高到低、健康的未評分模型、已逾時降權 7 天的有分數模型高到低、已逾時降權的未評分模型），先選尚未出現在小組或入選名單中的**新家族**模型，剩餘空位再由**同家族**模型依相同順序遞補。
+- 每次執行結束後，只要同一個家族有 2 個以上**成功回覆**，`consult-cli` 就會針對該家族印出一行。一個家族只算一票，由回覆的成員平分：意見一致就是一票，意見分歧就各算各的份。這一行的格式是 `[consult] same family, 1 vote shared: <label> (0.5), <label> (0.5)`（也會寫入 `--out-dir` 的 `_done` 檔、精簡評分輸出，以及 `--json` 輸出的 `data.same_family`）。家族歸類規則：`codex`/`azure` = `openai`、`agy`/`gemapp`/`gemini`/`vertex` = `google`、`deepseek`/`dsapi` = `deepseek`、`grok` = `xai`、`nim`/`openrouter`/`opencode` 依模型 id 判斷（`stepfun-ai` = `stepfun`、`x-ai` = `xai`、`meta-llama` = `meta`），`copilot:auto` 為 `unknown`（絕不歸組）。
+- 每個額外成員一完成（包含被 quorum 截斷或提早結束）就會立即寫入健康狀態，寫入時於處理程序內序列化、重讀檔案、先寫暫存檔再原子覆蓋：
+  - 逾時（執行或探測；包含「no response headers」、quorum 截斷與重試後仍 HTTP 429）會設定 `timeoutAt`（降權 7 天）；
+  - 成功會清除 `timeoutAt`；
+  - HTTP 404、410 或「model unavailable」會設定 `goneAt`（先略過，直到下次成功更新）；
+  - 其他錯誤（驗證失敗、5xx）不更動健康狀態。
+- `CONSULT_EXTRA_TIMEOUT`（預設 `180` 秒）僅套用於額外的 `nim:<id>` 與 `opencode:<name>` 成員；一般 `nim` 與 `openrouter` 項目維持各自原本的逾時時間與 `reserveBlocked` 行為。
+- `node consult-cli.js --check-extra-models` 立即強制更新，並逐行印出入選模型與分數。
+- `node consult-cli.js --refresh-extra-models` 以靜默方式執行受節流限制的更新（供背景更新程序呼叫）。
+
 要加新引擎，就在 `lib/engines.js` 的 `ENGINES` 表裡加一個執行函式。
