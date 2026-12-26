@@ -40,7 +40,7 @@ npm test
 
 兩邊的預設名單不一樣，用之前看一下：
 
-- CLI：`copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini,kaggle:gpt-6.3-astra,kaggle:grok-4.7`
+- CLI：`copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle:gpt-6.3-astra,kaggle:grok-4.7`
 - MCP 伺服器：同一份清單，但沒有 `agy` 和 `kaggle`。要改就設 `CONSULT_ORDER`。
 
 `--mode all` 收到三個以上回答時，CLI 還會把 prompt 和回答送給以 Gemini 為後端的評分程式（外部的 `decide.py`，有裝才會跑），並列出誰持不同意見。不要的話加 `--no-score`。

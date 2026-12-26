@@ -19,7 +19,7 @@
 | `vertex` | Google Cloud Vertex AI OpenAI 相容端點，location `global`（HTTP，非 CLI） | GCP 服務帳號金鑰檔 `~/.secrets/gcp-vertex-key.json`（備援為 `~/.gcp-vertex-key.json`；可用 `VERTEX_KEY_FILE` 覆寫；專案由 `VERTEX_PROJECT` 或金鑰檔中的 `project_id` 取得）；模型格式 `<publisher>/<model>`，預設 `google/gemini-helium`；會實際扣款，所以不在任何預設順序裡，要用就自己指定（2026-11-29 從 `consult-cli` 的預設移除，2026-12-22 從 MCP 的預設移除）；每次呼叫單一模型、無備援鏈；僅傳 prompt |
 | `kaggle` | Kaggle Benchmarks，透過官方 `kaggle` CLI（用 `uvx` 執行） | Kaggle 帳號登入；預設模型 `gpt-6.3-astra`，`kaggle:<model>` 可指定其他模型；每個 prompt 會存成你帳號裡的私人 task；每日或每月免費額度剩不到 $0.05 就略過；一題約 2 分鐘；只看得到 prompt 文字 |
 
-預設順序有兩套。`consult-cli` 是 `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini,kaggle:gpt-6.3-astra,kaggle:grok-4.7`；MCP 的 `consult-bridge` 是
+預設順序有兩套。`consult-cli` 是 `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle:gpt-6.3-astra,kaggle:grok-4.7`；MCP 的 `consult-bridge` 是
 `copilot,codex,deepseek,nim,openrouter,opencode,azure,gemini`（`lib/args.js`）。
 `CONSULT_ORDER` 兩邊都能覆寫。
 

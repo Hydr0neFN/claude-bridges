@@ -4,7 +4,7 @@
 // context floor and can be left dangling by tool-search deferral; as a CLI it
 // costs nothing until called. Shares lib/engines.js with the MCP version.
 //
-// Engines: copilot, codex, deepseek, agy, nim, openrouter, opencode, dsapi, gemini, azure, vertex, kaggle
+// Engines: copilot, codex, deepseek, agy, gemapp (macOS), nim, openrouter, opencode, dsapi, gemini, azure, vertex, kaggle
 // Usage: consult "<prompt>" | --prompt-file <path|-> [--mode all|first] [--order copilot,codex] [--cwd <dir>] [--out-dir <dir>] [--no-score] [--score]
 //        [--copilot-model M] [--copilot-effort E] [--codex-model M] [--codex-effort E] [--nim-model M] [--openrouter-model M] [--dsapi-model M] [--gemini-model M] [--azure-model M] [--opencode-model M] [--vertex-model M] [--kaggle-model M]
 //        Panel scoring is default for --mode all (--no-score disables; --score is a no-op alias); with --out-dir, stdout prints a compact score summary and full answers are in --out-dir files.
@@ -22,7 +22,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runSpec, dsapiUsageNotice, withGeminiFallback, parseSpec, panelModels } from "./lib/engines.js";
 import { validateSpec, loadContext, runDebate } from "./lib/debate.js";
-import { parseArgs, parseOrderDetailed, resolvePrompt, retiredInOrder } from "./lib/args.js";
+import { parseArgs, parseOrderDetailed, resolvePrompt, retiredInOrder, defaultOrder } from "./lib/args.js";
 import { runEnvelope, envelope, EXIT } from "./lib/cli-json.js";
 import { runPanel, runChain, lastResortNote, formatSection, summaryLine, writeEngineResult, writeDone, CLI_ENGINES, cliSerialEnabled } from "./lib/panel.js";
 import { scorePanel, formatScoreOutput } from "./lib/panel-score.js";
@@ -142,13 +142,12 @@ async function main(args) {
     process.exit(2);
   }
 
-  // 2026-12-26 (owner): two Kaggle Benchmarks models added; they skip with status 'quota' when the free quota is used up.
   // 2026-11-29 (owner): Vertex removed from the default panel (GCP billed real money beyond the credit; a budget is no cap). agy back in.
-  const rawOrder = args.order || process.env.CONSULT_ORDER || "copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini,kaggle:gpt-6.3-astra,kaggle:grok-4.7";
+  const rawOrder = args.order || process.env.CONSULT_ORDER || defaultOrder();
   // A retired engine is a hard usage error, not a silent drop (parseOrderDetailed still drops unknown entries).
   const retiredEntry = retiredInOrder(rawOrder);
   if (retiredEntry) {
-    const msg = `consult: engine ${retiredEntry} was removed (unknown engine); use copilot,codex,deepseek,agy,nim,openrouter,opencode,gemini,azure,vertex,kaggle`;
+    const msg = `consult: engine ${retiredEntry} was removed (unknown engine); use copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,gemini,azure,vertex,kaggle`;
     jsonFail("USAGE", msg);
     console.error(msg);
     process.exit(2);

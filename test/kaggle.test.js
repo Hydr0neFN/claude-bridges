@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { parseArgs, parseOrder, parseOrderDetailed } from "../lib/args.js";
+import { defaultOrder, parseArgs, parseOrder, parseOrderDetailed } from "../lib/args.js";
 import {
   ENGINES,
   MODEL_ENGINES,
@@ -167,6 +167,7 @@ test("kaggle: defaults, constants, order, flags, and panelModels", () => {
   assert.equal(MODEL_ENGINES.includes("kaggle"), true);
   assert.equal(parseOrder(undefined).includes("kaggle"), false);
   assert.equal(parseOrder("").includes("kaggle"), false);
+  for (const os of ["win32", "darwin"]) assert.deepEqual(parseOrder(defaultOrder(os, {})).slice(-2), ["kaggle", "kaggle:grok-4.7"]);
   assert.deepEqual(parseOrderDetailed("kaggle,kaggle:gpt-6.3-astra").order, ["kaggle"]);
   assert.deepEqual(parseOrderDetailed("kaggle:gpt-6.3-astra,kaggle:grok-4.7").order, ["kaggle", "kaggle:grok-4.7"]);
   assert.equal(parseArgs(["--kaggle-model", "grok-4.7", "hi"]).kaggleModel, "grok-4.7");

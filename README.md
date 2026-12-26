@@ -40,7 +40,7 @@ The CLI costs nothing until you call it. The same panel also runs as an MCP serv
 
 Two defaults differ, so check before you rely on them:
 
-- CLI: `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini,kaggle:gpt-6.3-astra,kaggle:grok-4.7`
+- CLI: `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle:gpt-6.3-astra,kaggle:grok-4.7`
 - MCP server: the same list without `agy` and `kaggle`. Set `CONSULT_ORDER` to choose.
 
 In `--mode all` with three or more answers, the CLI also sends the prompt and answers to a Gemini-based scorer (an external `decide.py`, if present) and prints who disagrees. `--no-score` turns that off.

@@ -19,7 +19,7 @@ What the `consult` tool actually calls, and what each engine needs to work.
 | `vertex` | Google Cloud Vertex AI OpenAI-compatible endpoint, location `global` (HTTP, not a CLI) | GCP service-account key file `~/.secrets/gcp-vertex-key.json` (fallback: `~/.gcp-vertex-key.json`; override: `VERTEX_KEY_FILE`; project via `VERTEX_PROJECT` or `project_id` in key file); model `<publisher>/<model>`, default `google/gemini-helium`; opt-in, in no default order, because it bills real money (removed from the `consult-cli` default on 2026-11-29 and from the MCP default on 2026-12-22); one model per call, no chain; prompt-only |
 | `kaggle` | Kaggle Benchmarks through the official `kaggle` CLI (run with `uvx`) | Kaggle account login; default model `gpt-6.3-astra`, `kaggle:<model>` names another; each prompt is stored as a private task in your account; skipped when less than $0.05 of the free daily or monthly quota is left; one question takes about 2 minutes; prompt-only |
 
-Two default orders exist. `consult-cli` uses `copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini,kaggle:gpt-6.3-astra,kaggle:grok-4.7`; the MCP `consult-bridge` uses
+Two default orders exist. `consult-cli` uses `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle:gpt-6.3-astra,kaggle:grok-4.7`; the MCP `consult-bridge` uses
 `copilot,codex,deepseek,nim,openrouter,opencode,azure,gemini` (`lib/args.js`).
 `CONSULT_ORDER` overrides both.
 
