@@ -4,9 +4,9 @@
 // context floor and can be left dangling by tool-search deferral; as a CLI it
 // costs nothing until called. Shares lib/engines.js with the MCP version.
 //
-// Engines: copilot, codex, deepseek, agy, nim, openrouter, opencode, dsapi, gemini, azure, vertex
+// Engines: copilot, codex, deepseek, agy, nim, openrouter, opencode, dsapi, gemini, azure, vertex, kaggle
 // Usage: consult "<prompt>" | --prompt-file <path|-> [--mode all|first] [--order copilot,codex] [--cwd <dir>] [--out-dir <dir>] [--no-score] [--score]
-//        [--copilot-model M] [--copilot-effort E] [--codex-model M] [--codex-effort E] [--nim-model M] [--openrouter-model M] [--dsapi-model M] [--gemini-model M] [--azure-model M] [--opencode-model M] [--vertex-model M]
+//        [--copilot-model M] [--copilot-effort E] [--codex-model M] [--codex-effort E] [--nim-model M] [--openrouter-model M] [--dsapi-model M] [--gemini-model M] [--azure-model M] [--opencode-model M] [--vertex-model M] [--kaggle-model M]
 //        Panel scoring is default for --mode all (--no-score disables; --score is a no-op alias); with --out-dir, stdout prints a compact score summary and full answers are in --out-dir files.
 //        --order entries are `engine` or `engine:model`, e.g. nim:moonshotai/kimi-k3,codex (model wins over the flags)
 //        consult --debate <spec.json> --out-dir <dir>   (structured debate, up to 3 rounds; writes <dir>/digest.md, prints its path + a TALLY line)
@@ -35,8 +35,9 @@ import { createRunStatus, pruneRuns, runStatusDir, trackRun } from "./lib/run-st
 const TIMEOUT_SEC = Number(process.env.CONSULT_TIMEOUT) || 300;
 
 const USAGE =
-  'usage: consult "<prompt>" | --prompt-file <path|-> [--mode all|first] [--order copilot,codex] [--cwd <dir>] [--out-dir <dir>] [--topic "<short title>"] [--no-score] [--score] [--nim-model M] [--openrouter-model M] [--dsapi-model M] [--gemini-model M] [--azure-model M] [--vertex-model M] | --debate <spec.json> --out-dir <dir> | --check-updates | --update | --check-nim-models | --locks | --unlock <engine>\n' +
-  '       scoring is default for --mode all (--no-score to disable; --score is a no-op alias); with --out-dir, stdout is compact and full answers are in --out-dir files';
+  'usage: consult "<prompt>" | --prompt-file <path|-> [--mode all|first] [--order copilot,codex] [--cwd <dir>] [--out-dir <dir>] [--topic "<short title>"] [--no-score] [--score] [--nim-model M] [--openrouter-model M] [--dsapi-model M] [--gemini-model M] [--azure-model M] [--vertex-model M] [--kaggle-model M] | --debate <spec.json> --out-dir <dir> | --check-updates | --update | --check-nim-models | --locks | --unlock <engine>\n' +
+  '       scoring is default for --mode all (--no-score to disable; --score is a no-op alias); with --out-dir, stdout is compact and full answers are in --out-dir files\n' +
+  '       kaggle: each prompt is stored as a private task in your Kaggle account; it stops when the daily or monthly quota is used up';
 
 /** Parse CLI args, supporting --no-score as opt-out while keeping --score as a no-op alias. */
 export function parseCliArgs(argv) {
@@ -141,13 +142,13 @@ async function main(args) {
     process.exit(2);
   }
 
-  // agy stays a valid engine (opt-in); its quota is kept for farmer work.
+  // 2026-12-26 (owner): two Kaggle Benchmarks models added; they skip with status 'quota' when the free quota is used up.
   // 2026-11-29 (owner): Vertex removed from the default panel (GCP billed real money beyond the credit; a budget is no cap). agy back in.
-  const rawOrder = args.order || process.env.CONSULT_ORDER || "copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini";
+  const rawOrder = args.order || process.env.CONSULT_ORDER || "copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini,kaggle:gpt-6.3-astra,kaggle:grok-4.7";
   // A retired engine is a hard usage error, not a silent drop (parseOrderDetailed still drops unknown entries).
   const retiredEntry = retiredInOrder(rawOrder);
   if (retiredEntry) {
-    const msg = `consult: engine ${retiredEntry} was removed (unknown engine); use copilot,codex,deepseek,agy,nim,openrouter,opencode,gemini,azure,vertex`;
+    const msg = `consult: engine ${retiredEntry} was removed (unknown engine); use copilot,codex,deepseek,agy,nim,openrouter,opencode,gemini,azure,vertex,kaggle`;
     jsonFail("USAGE", msg);
     console.error(msg);
     process.exit(2);
@@ -160,10 +161,11 @@ async function main(args) {
     azureModel: args.azureModel || process.env.AZURE_OPENAI_MODEL,
     opencodeModel: args.opencodeModel,
     vertexModel: args.vertexModel || process.env.VERTEX_MODEL,
+    kaggleModel: args.kaggleModel || process.env.KAGGLE_PANEL_MODEL,
   });
   if (dropped.length) console.error(`consult: ignoring invalid order entries: ${dropped.join(", ")}`);
   if (!order.length) {
-    console.error("consult: no valid engine in the order (use engine or engine:model; a model only on copilot, codex, nim, deepseek, openrouter, opencode, dsapi, gemini, azure, vertex)");
+    console.error("consult: no valid engine in the order (use engine or engine:model; a model only on copilot, codex, nim, deepseek, openrouter, opencode, dsapi, gemini, azure, vertex, kaggle)");
     jsonFail("USAGE", "no valid engine in the order");
     process.exit(2);
   }
@@ -186,6 +188,7 @@ async function main(args) {
     gemini: { model: args.geminiModel },
     azure: { model: args.azureModel },
     vertex: { model: args.vertexModel },
+    kaggle: { model: args.kaggleModel },
     opencode: { model: args.opencodeModel, panel: { order, get ran() { return ran; } } },
   };
   if (args.outDir && !args.debate && !args.round2) {
