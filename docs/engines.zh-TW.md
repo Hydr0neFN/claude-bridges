@@ -181,14 +181,14 @@ CLI 照預設順序執行時（沒有 `--order` 也沒有 `CONSULT_ORDER`），`
 `CONSULT_EXTRA_MODELS` 個（預設 `8`，設為 `0` 關閉）額外的免費 LLM 成員（`nim:<id>` 與 `opencode:<name>`）附加在順序後方。
 分數來源為 [artificialanalysis.ai](https://artificialanalysis.ai)（經由 OpenRouter 的 `GET https://openrouter.ai/api/v1/models` 取得，免驗證，欄位 `benchmarks.artificial_analysis.intelligence_index`）。候選名單來自 NIM `GET /v1/models`（沒有 NIM 金鑰時略過）與 `opencode models` 中符合 `opencode/<name>-free` 的項目（不使用付費模型）。探測前會先依名稱排除非 LLM 模型（不分大小寫的子字串比對：`embed`、`rerank`、`guard`、`safety`、`reward`、`parse`、`ocr`、`tts`、`asr`、`whisper`、`translate`、`video`、`detector`、`decision`、`decider`、`pii`、`gliner`、`calibration`、`vision`、`vlm`、`vila`、`neva`、`fuyu`、`deplot`、`kosmos`、`clip`，以及既有非對話條件），另外也排除**同一個模型**，也就是正規化後的名稱和小組既有模型（各引擎預設值與備援鏈）一樣的項目。現在不會整個家族直接排除，而是讓新家族優先補位，因為排進去的模型不一定每個都會回覆。
 
-- 更新時會以 `CONSULT_EXTRA_TIMEOUT`（預設 `180` 秒）探測符合資格的候選模型，**同時最多 8 個請求**。有分數的模型維持原本的探測規則；**未評分模型**（沒有 Artificial Analysis 分數）只有在更新探測回傳 HTTP 200 且含非空文字內容時才符合資格（逾時或 429 不算）。快取 `~/.cache/claude-bridges/extra-models.json`（或 `$CLAUDE_BRIDGES_CACHE_DIR/extra-models.json`）會記錄 `{spec, score, vendor, stem}`（未評分模型的 `score` 為 `null`）與健康狀態 `health: {spec: {timeoutAt?, goneAt?}}`，成功更新時會清除先前的 `goneAt`。每 14 天由獨立的背景行程更新一次；失敗時於 1 天後重試，抓取分數失敗會保留原有的 `candidates` 與 `health`。沒有快取時照常執行、不加額外成員。
-- 入選名單於每次讀取快取時即時計算（健康狀態改變後不需重新整理）：先排除有 `goneAt` 的模型與同模型項目，依健康狀態分層排序，順序是：健康且有分數的（分數高到低）、健康但沒評分的、因逾時降權 7 天但有分數的（分數高到低）、因逾時降權且沒評分的，先選尚未出現在小組或入選名單中的**新家族**模型，剩餘空位再由**同家族**模型依相同順序遞補。
-- 每次執行結束後，只要同一個家族有 2 個以上**成功回覆**，`consult-cli` 就會針對該家族印出一行。一個家族只算一票，由回覆的成員平分：這幾個成員意見一致，合起來就是一票；意見不同，就各自算自己分到的那一份。這一行的格式是 `[consult] same family, 1 vote shared: <label> (0.5), <label> (0.5)`（也會寫入 `--out-dir` 的 `_done` 檔、精簡評分輸出，以及 `--json` 輸出的 `data.same_family`）。家族歸類規則：`codex`/`azure` = `openai`、`agy`/`gemapp`/`gemini`/`vertex` = `google`、`deepseek`/`dsapi` = `deepseek`、`grok` = `xai`、`nim`/`openrouter`/`opencode` 依模型 id 判斷（`stepfun-ai` = `stepfun`、`x-ai` = `xai`、`meta-llama` = `meta`），`copilot:auto` 為 `unknown`（絕不歸組）。
-- 額外成員一跑完（被 quorum 中斷或提早結束也算），就馬上寫入健康狀態。同一行程內的寫入會排隊進行，每次先重讀檔案，寫到暫存檔後再以原子操作覆蓋原檔：
+- 更新時會以 `CONSULT_EXTRA_TIMEOUT`（預設 `180` 秒）探測符合資格的候選模型，**同時最多 8 個請求**。有分數的模型維持原本的探測規則；**未評分模型**（沒有 Artificial Analysis 分數）只有在更新探測回傳 HTTP 200 且含非空文字內容時才符合資格（逾時或 429 不算）。快取 `~/.cache/claude-bridges/extra-models.json`（或 `$CLAUDE_BRIDGES_CACHE_DIR/extra-models.json`）會記錄 `{spec, score, vendor, stem}`（未評分模型的 `score` 為 `null`）與健康狀態 `health: {spec: {timeoutAt?, goneAt?}}`，成功更新時會清除先前的 `goneAt`。每 14 天由獨立的背景行程更新一次，失敗時於 1 天後重試。抓分數或列模型清單失敗（NIM／OpenCode 回 HTTP 錯誤、非 0 結束或拋例外）都不算成功：該來源的舊候選名單會保留、寫入錯誤訊息，也不會更新 `checkedAt`（沒有 NIM 金鑰或沒裝 `opencode` 仍算正常略過）。沒有快取時照常執行，不加額外成員。
+- 入選名單每次讀快取時即時計算，不用等更新。先排除有 `goneAt` 的模型和同模型項目（包含預設值、備援鏈、環境變數與命令列覆寫、以及 `--order` 指定的模型），並依正規化名稱去重；CLI 引擎序列執行時（`cliSerialEnabled()`），`opencode:` 額外成員最多挑 1 個，其餘空位由其他候選補上。排序一律**健康優先於降權**：健康新家族、健康同家族、降權新家族、降權同家族；同一組內先看分數（高到低），再放未評分模型。就算只挑 1 個，降權模型也不會排在健康模型前面。
+- 每次執行結束後，只要同一個家族有 2 個以上**成功回覆**，`consult-cli` 就會針對該家族印出一行。一個家族只算一票，由回覆的成員平分：這幾個成員意見一致，合起來就是一票；意見不同，就各自算自己分到的那一份。這一行的格式是 `[consult] same family, 1 vote shared: <label> (0.5), <label> (0.5)`（也會寫入 `--out-dir` 的 `_done` 檔、精簡評分輸出，以及 `--json` 輸出的 `data.same_family`）。家族歸類規則：`codex`/`azure` = `openai`、`agy`/`gemapp`/`gemini`/`vertex` = `google`、`deepseek`/`dsapi` = `deepseek`、`grok` = `xai`、`nim`/`openrouter`/`opencode` 依模型 id 判斷（`stepfun-ai` = `stepfun`、`x-ai` = `xai`、`meta-llama` = `meta`、`mistral` = `mistralai`、`ling` = `inclusionai`、`hy` = `tencent`），`copilot:auto` 為 `unknown`（絕不歸組）。
+- 額外成員一跑完（被 quorum 中斷或提早結束也算），就馬上寫入健康狀態。寫入會加跨行程的 lock 檔並排隊，先重讀檔案，寫進暫存檔後再以原子操作覆蓋原檔：
   - 逾時（執行或探測；包含「no response headers」、quorum 截斷與重試後仍 HTTP 429）會設定 `timeoutAt`（降權 7 天）；
-  - 成功會清除 `timeoutAt`；
-  - HTTP 404、410 或「model unavailable」會設定 `goneAt`（先略過，直到下次成功更新）；
-  - 其他錯誤（驗證失敗、5xx）不更動健康狀態。
+  - 只有實際 **consult** 成功回覆才會清除 `timeoutAt`；更新探測成功不會清除 `timeoutAt`（滿 7 天一樣自動解除）；
+  - 執行遇到 HTTP 404、410 或「model unavailable」，或更新探測回傳 4xx（不含 429），會設定 `goneAt`（先略過，直到下次更新成功）；
+  - 5xx、網路錯誤與執行時的驗證錯誤不更動健康狀態。
 - `CONSULT_EXTRA_TIMEOUT`（預設 `180` 秒）僅套用於額外的 `nim:<id>` 與 `opencode:<name>` 成員；一般 `nim` 與 `openrouter` 項目維持各自原本的逾時時間與 `reserveBlocked` 行為。
 - `node consult-cli.js --check-extra-models` 馬上強制更新，並把入選的模型和分數一行一個印出來。
 - `node consult-cli.js --refresh-extra-models` 安靜地跑一次更新，不印訊息，但受節流限制（給背景更新行程呼叫用）。

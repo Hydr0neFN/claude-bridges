@@ -27,10 +27,11 @@ import { runEnvelope, envelope, EXIT } from "./lib/cli-json.js";
 import { runPanel, runChain, lastResortNote, formatSection, summaryLine, writeEngineResult, writeDone, CLI_ENGINES, cliSerialEnabled } from "./lib/panel.js";
 import { scorePanel, formatScoreOutput } from "./lib/panel-score.js";
 import { checkUpdates, spawnRefresh, settle, applyUpdates, formatFooter } from "./lib/updates.js";
-import { readRound1, buildRound2Prompt, dissentBlock } from "./lib/round2.js";
+import { readRound1, readRound1Extras, writeRound1Extras, buildRound2Prompt, dissentBlock } from "./lib/round2.js";
 import { withLocks, activeLocks, unlock, localTime } from "./lib/locks.js";
 import { peekNimModels, refreshNimModels, formatNimNotice, nimNoticeGate, orderUsesNim } from "./lib/nim-models.js";
 import {
+  buildPanelModelSet,
   peekExtraModels,
   refreshExtraModels,
   pickExtraModels,
@@ -38,6 +39,7 @@ import {
   extraTimeoutSec,
   recordExtraHealth,
   flushExtraHealth,
+  sameFamilyGroups,
   sameFamilyLines,
 } from "./lib/extra-models.js";
 import { createRunStatus, pruneRuns, runStatusDir, trackRun } from "./lib/run-status.js";
@@ -200,8 +202,13 @@ async function main(args) {
   }
   // Only default-order runs append cached extra models (and trigger a detached refresh when stale).
   const extraSet = new Set();
+  const excludedModels = buildPanelModelSet(args, process.env, order);
+  const serialActive = cliSerialEnabled();
   if (isDefaultOrder && !args.debate && !args.round2) {
-    const extras = peekExtraModels();
+    const extras = peekExtraModels({
+      excluded: excludedModels,
+      maxOpenCode: serialActive ? 1 : Infinity,
+    });
     for (const { spec } of extras) {
       if (!order.includes(spec)) {
         order.push(spec);
@@ -230,17 +237,19 @@ async function main(args) {
     azure: { model: args.azureModel },
     vertex: { model: args.vertexModel },
     kaggle: { model: args.kaggleModel },
-    opencode: { model: args.opencodeModel, panel: { order, get ran() { return ran; } } },
+    opencode: { model: args.opencodeModel, panel: { order, get ran() { return nonExtraRan; }, extras: extraSet } },
   };
   if (args.outDir && !args.debate && !args.round2) {
     fs.mkdirSync(args.outDir, { recursive: true });
     fs.writeFileSync(path.join(args.outDir, "_prompt.md"), `${prompt}\n`); // lets --round2 <out-dir> re-ask without the prompt
+    writeRound1Extras(args.outDir, extraSet);
   }
   const ran = []; // --json mode first: every engine tried, in order
+  const nonExtraRan = []; // owner-engine tracking excludes extra members
   // withLocks inner so an agy quota failure still writes its lock before the Gemini fallback runs.
   const geminiMember = order.some((sp) => parseSpec(sp).engine === "gemini");
   const runLocked = withGeminiFallback(withLocks(runSpec, { ignore: args.ignoreLocks }), { skip: geminiMember });
-  const serial = cliSerialEnabled() ? (spec) => CLI_ENGINES.has(parseSpec(spec).engine) : undefined;
+  const serial = serialActive ? (spec) => CLI_ENGINES.has(parseSpec(spec).engine) : undefined;
   const noopStatus = { start() {}, settle() {}, newRound() {}, end() {} };
   const startStatus = ({ kind, question, order: runOrder, rounds = 1 }) => {
     if (process.env.CONSULT_RUN_STATUS === "0") return noopStatus;
@@ -282,23 +291,24 @@ async function main(args) {
     const dir2 = path.join(args.round2, "round2");
     const r2Order = r1.answers.map((a) => a.label);
     const status = startStatus({ kind: "round2", question: r1.prompt, order: r2Order, rounds: 2 });
-    const results2 = await runPanel({
-      order: r2Order,
-      run: (name) => trackRun(status, name, () =>
-        runLocked(name, { prompt: buildRound2Prompt(r1.prompt, r1.answers, r1.answers.findIndex((a) => a.label === name)), cwd, timeoutSec: TIMEOUT_SEC }, opts),
-      ),
+    const r2Extras = new Set(readRound1Extras(args.round2));
+    const exitCode = await executeRound2({
+      r1,
+      dir2,
+      cwd,
+      timeoutSec: TIMEOUT_SEC,
+      extraTimeout,
+      opts,
+      extraSet: r2Extras,
       serial,
-      onSettle: (name, r) => {
-        if (!args.json) console.log(formatSection(r));
-        writeEngineResult(dir2, name, r);
-      },
+      json: args.json,
+      models: panelModels(args),
+    }, {
+      runLocked: (name, base, callOpts) => trackRun(status, name, () => runLocked(name, base, callOpts)),
+      endStatus: (msg) => status.end(msg),
+      onExtraSettle: (name, r) => (r2Extras.has(name) ? recordExtraHealth(name, r) : undefined),
     });
-    const block = dissentBlock(results2);
-    writeDone(dir2, block);
-    status.end(block);
-    if (args.json) console.log(JSON.stringify(envelope(results2.some((r) => r.ok), results2.some((r) => r.ok) ? "OK" : "ALL_ENGINES_FAILED", "round 2 finished", { out_dir: dir2, dissent: block })));
-    else console.log(`---\n${block}`);
-    return finish(results2.some((r) => r.ok) ? 0 : 1);
+    return finish(exitCode);
   }
 
   if (args.debate) {
@@ -342,6 +352,7 @@ ${tally}`);
       runLocked(name, { prompt, cwd, timeoutSec: TIMEOUT_SEC }, optsForSpec(name, opts, extraSet, extraTimeout)),
     ).then((r) => {
       ran.push(r);
+      if (!extraSet.has(name)) nonExtraRan.push(r);
       if (mode === "first" && extraSet.has(name)) recordExtraHealth(name, r);
       return r;
     });
@@ -383,6 +394,65 @@ ${tally}`);
     onExtraSettle: (name, r) => (extraSet.has(name) ? recordExtraHealth(name, r) : undefined),
   });
   return finish(exitCode);
+}
+
+export async function executeRound2(
+  {
+    r1,
+    dir2,
+    cwd,
+    timeoutSec = TIMEOUT_SEC,
+    extraTimeout = extraTimeoutSec(),
+    opts = {},
+    extraSet = new Set(),
+    serial,
+    json = false,
+    models = {},
+  },
+  deps = {},
+) {
+  const panelRunner = deps.runPanel || runPanel;
+  const runLocked = deps.runLocked;
+  const writeResult = deps.writeEngineResult || writeEngineResult;
+  const writeDoneFn = deps.writeDone || writeDone;
+  const endStatus = deps.endStatus || (() => {});
+  const onExtraSettle = deps.onExtraSettle;
+  const outLog = deps.log || ((s) => console.log(s));
+
+  const r2Order = r1.answers.map((a) => a.label);
+  const results2 = await panelRunner({
+    order: r2Order,
+    run: (name) =>
+      runLocked(
+        name,
+        {
+          prompt: buildRound2Prompt(r1.prompt, r1.answers, r1.answers.findIndex((a) => a.label === name)),
+          cwd,
+          timeoutSec,
+        },
+        optsForSpec(name, opts, extraSet, extraTimeout),
+      ),
+    serial,
+    onSettle: async (name, r) => {
+      if (onExtraSettle) await onExtraSettle(name, r);
+      if (!json) outLog(formatSection(r));
+      writeResult(dir2, name, r);
+    },
+  });
+  const block = dissentBlock(results2);
+  const sameFamily = sameFamilyGroups(results2, models);
+  const familyLines = sameFamilyLines(results2, models);
+  const doneText = familyLines.length ? `${block}\n${familyLines.join("\n")}` : block;
+  writeDoneFn(dir2, doneText);
+  endStatus(doneText);
+  const ok = results2.some((r) => r.ok);
+  if (json) {
+    const data = { out_dir: dir2, dissent: block, ...(sameFamily.length ? { same_family: sameFamily } : {}) };
+    outLog(JSON.stringify(envelope(ok, ok ? "OK" : "ALL_ENGINES_FAILED", "round 2 finished", data)));
+  } else {
+    outLog(`---\n${doneText}`);
+  }
+  return ok ? 0 : 1;
 }
 
 export async function executeModeAll(

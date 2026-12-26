@@ -211,25 +211,29 @@ same-family models may still be queued because not every queued model answers.
   returned HTTP 200 with a non-empty text answer (timeouts and 429 do not qualify it). The cache stores eligible candidates
   `{spec, score, vendor, stem}` (`score` is `null` for unscored) plus per-model `health: {spec: {timeoutAt?, goneAt?}}` in
   `~/.cache/claude-bridges/extra-models.json` (or `$CLAUDE_BRIDGES_CACHE_DIR/extra-models.json`), and clears `goneAt` on a
-  successful refresh. Refreshes every 14 days in a detached background process; retries a failed refresh after 1 day and keeps
-  previous `candidates` and `health` on score-fetch failure. No cache means the run proceeds without extras.
+  successful refresh. Refreshes every 14 days in a detached background process; retries a failed refresh after 1 day. A failed
+  score fetch or model listing (NIM/OpenCode HTTP error, non-zero exit, or exception) is not treated as success: it keeps the
+  previous candidates of that source, records the error, and does not advance `checkedAt` (a missing NIM key or missing
+  `opencode` binary stays a normal skip). No cache means the run proceeds without extras.
 - Picks are chosen at read time (no refresh needed after a health change): drop models with `goneAt` and exact same-model matches
-  with the panel, rank by health tier (healthy scored by score descending, healthy unscored, timed-out scored demoted for 7 days by
-  score descending, timed-out unscored), then fill slots **new families first** (families not yet in the panel or picks), and fill
-  any remaining free slots with **same-family models** in the same health/score order.
+  with the panel (including CLI/env overrides, env chains, and `--order` specs), deduplicate by normalised name, cap `opencode:`
+  extras at 1 when CLI engines run serially (`cliSerialEnabled()`), and rank **healthy models ahead of demoted models**:
+  healthy new family, healthy same family, demoted new family, demoted same family (within each group: scored descending, then
+  unscored; a demoted model never beats a healthy one, even with limit 1).
 - After a run, `consult-cli` prints one line per family with 2 or more **successful** answers.
   The family has **one vote** and its answering members share it (all agree = 1 vote; a split divides it):
   `[consult] same family, 1 vote shared: <label> (0.5), <label> (0.5)` (also written to `--out-dir`'s `_done` file, compact scored output, and
   `data.same_family` in `--json` when present). Canonical families: `codex`/`azure` = `openai`,
   `agy`/`gemapp`/`gemini`/`vertex` = `google`, `deepseek`/`dsapi` = `deepseek`, `grok` = `xai`,
-  `nim`/`openrouter`/`opencode` from the model id (`stepfun-ai` = `stepfun`, `x-ai` = `xai`, `meta-llama` = `meta`),
+  `nim`/`openrouter`/`opencode` from the model id (`stepfun-ai` = `stepfun`, `x-ai` = `xai`, `meta-llama` = `meta`,
+  `mistral` = `mistralai`, `ling` = `inclusionai`, `hy` = `tencent`),
   and `copilot:auto` = `unknown` (never grouped).
-- Health is recorded immediately as each extra member settles (including straggler cuts and early exits), using serialised
-  re-read + temp file + atomic rename writes:
+- Health is recorded immediately as each extra member settles (including straggler cuts and early exits), using a cross-process
+  lock file, re-read, temp file, and atomic rename writes:
   - timeout (run or probe; includes "no response headers", straggler cut, and HTTP 429 after retries) sets `timeoutAt` (demoted 7 days);
-  - success clears `timeoutAt`;
-  - HTTP 404, 410, or "model unavailable" sets `goneAt` (skipped until the next successful refresh);
-  - other errors (auth, 5xx) leave health unchanged.
+  - a successful **consult** answer clears `timeoutAt` (a refresh probe success does not clear `timeoutAt`; it still expires after 7 days);
+  - HTTP 404, 410, or "model unavailable" on a run, or any HTTP 4xx except 429 on a refresh probe, sets `goneAt` (skipped until the next successful refresh);
+  - other errors (5xx, network errors, and run-time auth errors) leave health unchanged.
 - `CONSULT_EXTRA_TIMEOUT` (default `180` s) applies to extra `nim:<id>` and `opencode:<name>` members only; normal `nim` and
   `openrouter` entries keep their own timeouts and `reserveBlocked` behaviour.
 - `node consult-cli.js --check-extra-models` forces a refresh now and prints picked models with their scores, one per line.
