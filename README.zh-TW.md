@@ -36,12 +36,12 @@ npm test
 | `opencode` | OpenCode Zen 免費模型 | 空的暫存目錄，唯讀 agent。供應商可能記錄免費模型的內容，不要送機密。 |
 | `deepseek`、`nim`、`openrouter`、`azure`、`gemini` | HTTP 呼叫 | 只有 prompt 文字，所以脈絡要寫齊。 |
 
-`dsapi`、`vertex`、`grok` 在 CLI 要用 `--order` 指定才會跑；`grok` 沒有測試涵蓋。`deepseek` 的本機 proxy 掛掉時改走 `dsapi`，`agy` 失敗時改走 `gemini`。
+`dsapi`、`vertex`、`grok` 在 CLI 要用 `--order` 指定才會跑；`grok` 沒有測試涵蓋。`kaggle`（Kaggle Benchmarks）會把每個 prompt 存成你 Kaggle 帳號裡的私人 task，免費額度用完就自動略過。`deepseek` 的本機 proxy 掛掉時改走 `dsapi`，`agy` 失敗時改走 `gemini`。
 
 兩邊的預設名單不一樣，用之前看一下：
 
-- CLI：`copilot,codex,deepseek,agy,nim,openrouter,opencode,azure,gemini`
-- MCP 伺服器：同一份清單，但沒有 `agy`。要改就設 `CONSULT_ORDER`。
+- CLI：`copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle:gpt-6.3-astra,kaggle:grok-4.7`
+- MCP 伺服器：同一份清單，但沒有 `agy` 和 `kaggle`。要改就設 `CONSULT_ORDER`。
 
 `--mode all` 收到三個以上回答時，CLI 還會把 prompt 和回答送給以 Gemini 為後端的評分程式（外部的 `decide.py`，有裝才會跑），並列出誰持不同意見。不要的話加 `--no-score`。
 

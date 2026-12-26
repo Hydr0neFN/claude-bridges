@@ -34,7 +34,7 @@ Overrides for the consult panel: `COPILOT_BRIDGE_BIN`, `CODEX_BRIDGE_BIN`, `AGY_
 | `CONSULT_STRAGGLER_SEC` | `0` (off) | Off by default: the panel waits for every engine. Set it (for example `60`) to turn the cutoff on. Extra seconds a still-running engine gets after the quorum is reached. Then it is cut: its child process is killed, it is listed as failed with `cut: quorum reached, no answer within +60s` (also in the run status file), and the result is built from the answers that came back. `0` turns the cutoff off. Without a quorum nothing is cut and the per-engine timeouts apply |
 | `CONSULT_MAX_OUTPUT_CHARS` | `50000` | Total output truncation cap |
 | `CONSULT_PER_ENGINE_CHARS` | `20000` | Per-engine truncation in `all` mode |
-| `CONSULT_ORDER` | `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini` | Default engine order of `consult-cli`. The MCP server's default differs: see [engines.md](engines.md) |
+| `CONSULT_ORDER` | `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle:gpt-6.3-astra,kaggle:grok-4.7` | Default engine order of `consult-cli`. The MCP server's default differs: see [engines.md](engines.md) |
 | `CONSULT_MODE` | `all` | Default mode (`all` or `first`) |
 | `COPILOT_MODEL` | (unset = auto) | Passed as `--model` only when set. If Copilot rejects it (auto-only plans such as Student), retried once on auto and labelled `copilot (auto; <model> unavailable on this plan)` |
 | `COPILOT_EFFORT` | (unset) | `--reasoning-effort none\|minimal\|low\|medium\|high\|xhigh\|max` |
@@ -69,6 +69,9 @@ Overrides for the consult panel: `COPILOT_BRIDGE_BIN`, `CODEX_BRIDGE_BIN`, `AGY_
 | `AZURE_MAX_TOKENS` | `16000` | `max_completion_tokens` sent to Azure |
 | `AZURE_TIMEOUT` | `300` | Azure timeout in seconds (positive number); capped at 600, ignores `CONSULT_TIMEOUT` |
 | `AZURE_REASONING_EFFORT` | `high` | `reasoning_effort` sent to Azure (`none\|minimal\|low\|medium\|high\|xhigh\|max`; `none` omits the field) |
+| `KAGGLE_PANEL_MODEL` | `gpt-6.3-astra` | Model of a bare `kaggle` entry when `--kaggle-model` is not set. The default CLI order names its two models, so neither setting changes it |
+| `KAGGLE_TIMEOUT_SEC` | `420` | Whole Kaggle call in seconds (positive number); ignores `CONSULT_TIMEOUT` |
+| `KAGGLE_CLI_JSON` | (unset) | JSON array that replaces the command `uvx ... kaggle benchmarks` |
 | `VERTEX_KEY_FILE` | `~/.secrets/gcp-vertex-key.json` (fallback: `~/.gcp-vertex-key.json`) | GCP service-account JSON key file override |
 | `VERTEX_PROJECT` | (project_id from key file) | GCP project id; overrides `project_id` from the key file |
 | `VERTEX_MODEL` | `google/gemini-helium` | Default Vertex AI model when neither the order entry nor `--vertex-model` sets one |

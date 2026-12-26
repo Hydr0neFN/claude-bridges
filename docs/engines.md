@@ -17,8 +17,9 @@ What the `consult` tool actually calls, and what each engine needs to work.
 | `gemini` | Google Gemini API (OpenAI-compatible endpoint, HTTP, not a CLI) | AI Studio free-tier key (`GEMINI_API_KEY`, then `GEMINI_KEY_PATH`, then `~/.secrets/gemini-api-key` with `~/.gemini-api-key` as the fallback); prompt-only; in the default order, and also the automatic fallback of `agy` when `gemini` is not already listed; optional second key (`GEMINI_API_KEY_2`, then `GEMINI_KEY2_PATH`, then `~/.secrets/gemini-api-key-2`), tried on the same model when the first key gets 401/403/429 |
 | `azure` | Azure OpenAI chat completions (HTTP, not a CLI) | Azure subscription key (`AZURE_OPENAI_KEY` or `~/.secrets/azure-openai-key`, with `~/.azure-openai-key` as the fallback) plus endpoint (`AZURE_OPENAI_ENDPOINT` or `~/.azure-openai-endpoint`); `AZURE_REASONING_EFFORT` defaults to `high` (`none` omits it); in the default order (after `opencode`); one model, no chain; prompt-only |
 | `vertex` | Google Cloud Vertex AI OpenAI-compatible endpoint, location `global` (HTTP, not a CLI) | GCP service-account key file `~/.secrets/gcp-vertex-key.json` (fallback: `~/.gcp-vertex-key.json`; override: `VERTEX_KEY_FILE`; project via `VERTEX_PROJECT` or `project_id` in key file); model `<publisher>/<model>`, default `google/gemini-helium`; opt-in, in no default order, because it bills real money (removed from the `consult-cli` default on 2026-11-29 and from the MCP default on 2026-12-22); one model per call, no chain; prompt-only |
+| `kaggle` | Kaggle Benchmarks through the official `kaggle` CLI (run with `uvx`) | Kaggle account login; default model `gpt-6.3-astra`, `kaggle:<model>` names another; each prompt is stored as a private task in your account; skipped when less than $0.05 of the free daily or monthly quota is left; one question takes about 2 minutes; prompt-only |
 
-Two default orders exist. `consult-cli` uses `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini`; the MCP `consult-bridge` uses
+Two default orders exist. `consult-cli` uses `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle:gpt-6.3-astra,kaggle:grok-4.7`; the MCP `consult-bridge` uses
 `copilot,codex,deepseek,nim,openrouter,opencode,azure,gemini` (`lib/args.js`).
 `CONSULT_ORDER` overrides both.
 
@@ -30,7 +31,7 @@ Its primary model is `AGY_CONSULT_MODEL` (default `gemini-helium-xhigh`) with `A
 if that has no key either, and the other engines still answer. `nim` is in the default order too; it walks a fallback chain, see below.
 `openrouter` is in the default order too (since 2026-10-27). Its default model (`meta/muse-ember-1.1:free`) is a different family from `nim`'s, so the two count as separate voices. Drop it with an explicit `--order` (e.g. `--order copilot,codex,deepseek`).
 `dsapi` is opt-in as well (`--order copilot,codex,deepseek,dsapi`), and `deepseek` falls back to it on its own (see below).
-Unlike the CLI engines, `deepseek`, `nim`, `openrouter`, `dsapi`, `azure`, `gemini` and `vertex` get no cwd, shell or file access — they only ever see the prompt text, so give them self-contained prompts.
+Unlike the CLI engines, `deepseek`, `nim`, `openrouter`, `dsapi`, `azure`, `gemini`, `vertex` and `kaggle` get no cwd, shell or file access — they only ever see the prompt text, so give them self-contained prompts.
 
 ## `openrouter` (OpenRouter free models)
 
@@ -103,7 +104,7 @@ Set up the key once: put it in `~/.secrets/nvidia-nim-key` (fallback: `~/.nvidia
 Windows rely on your user-profile ACL) or export `NIM_API_KEY`. The environment variable wins.
 
 Order entries may be `engine` or `engine:model` (split on the first `:`, so model ids with `/` work).
-A model is accepted on `copilot`, `codex`, `nim`, `deepseek`, `openrouter`, `dsapi`, `gemini`, `azure`, `opencode` and `vertex`; `agy:x` and unknown engines are dropped.
+A model is accepted on `copilot`, `codex`, `nim`, `deepseek`, `openrouter`, `dsapi`, `gemini`, `azure`, `opencode`, `vertex` and `kaggle`; `agy:x` and unknown engines are dropped.
 (`copilot:<model>` is accepted syntactically, but auto-only Copilot plans reject `--model`; the engine then retries once on auto
 and labels the result `copilot (auto; <model> unavailable on this plan)`.) `nim:<default model>` is the same entry as bare `nim`
 and is deduplicated.

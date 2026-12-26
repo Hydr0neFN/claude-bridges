@@ -36,12 +36,12 @@ The CLI costs nothing until you call it. The same panel also runs as an MCP serv
 | `opencode` | OpenCode Zen free models | An empty temp directory, read-only agent. Free models may be logged by the provider, so send nothing private. |
 | `deepseek`, `nim`, `openrouter`, `azure`, `gemini` | HTTP calls | Only the prompt text. Make it self-contained. |
 
-`dsapi`, `vertex` and `grok` are opt-in from the CLI (`--order`); `grok` has no tests behind it. When `deepseek`'s local proxy is down it falls back to `dsapi`, and a failed `agy` falls back to `gemini`.
+`dsapi`, `vertex` and `grok` are opt-in from the CLI (`--order`); `grok` has no tests behind it. `kaggle` (Kaggle Benchmarks) stores each prompt as a private task in your Kaggle account and skips itself when the free quota is used up. When `deepseek`'s local proxy is down it falls back to `dsapi`, and a failed `agy` falls back to `gemini`.
 
 Two defaults differ, so check before you rely on them:
 
-- CLI: `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini`
-- MCP server: the same list without `agy`. Set `CONSULT_ORDER` to choose.
+- CLI: `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle:gpt-6.3-astra,kaggle:grok-4.7`
+- MCP server: the same list without `agy` and `kaggle`. Set `CONSULT_ORDER` to choose.
 
 In `--mode all` with three or more answers, the CLI also sends the prompt and answers to a Gemini-based scorer (an external `decide.py`, if present) and prints who disagrees. `--no-score` turns that off.
 
