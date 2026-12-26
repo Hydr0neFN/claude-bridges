@@ -159,7 +159,7 @@ function isPidAlive(pid) {
 }
 
 test("kaggle: defaults, constants, order, flags, and panelModels", () => {
-  assert.equal(DEFAULT_KAGGLE_MODEL, "gpt-6.3-astra");
+  assert.equal(DEFAULT_KAGGLE_MODEL, "grok-4.7");
   assert.equal(DEFAULT_KAGGLE_TIMEOUT_SEC, 420);
   assert.deepEqual(DEFAULT_KAGGLE_CLI, [
     "uvx", "--python", "3.13", "--from", "kaggle>=1.8", "--with", "six", "kaggle", "benchmarks",
@@ -167,9 +167,9 @@ test("kaggle: defaults, constants, order, flags, and panelModels", () => {
   assert.equal(MODEL_ENGINES.includes("kaggle"), true);
   assert.equal(parseOrder(undefined).includes("kaggle"), false);
   assert.equal(parseOrder("").includes("kaggle"), false);
-  for (const os of ["win32", "darwin"]) assert.deepEqual(parseOrder(defaultOrder(os, {})).slice(-2), ["kaggle", "kaggle:grok-4.7"]);
-  assert.deepEqual(parseOrderDetailed("kaggle,kaggle:gpt-6.3-astra").order, ["kaggle"]);
-  assert.deepEqual(parseOrderDetailed("kaggle:gpt-6.3-astra,kaggle:grok-4.7").order, ["kaggle", "kaggle:grok-4.7"]);
+  for (const os of ["win32", "darwin"]) assert.deepEqual(parseOrder(defaultOrder(os, {})).filter((e) => /kaggle|astra/.test(e)), ["kaggle"]);
+  assert.deepEqual(parseOrderDetailed("kaggle,kaggle:grok-4.7").order, ["kaggle"]);
+  assert.deepEqual(parseOrderDetailed("kaggle:grok-4.7,kaggle:gpt-6.3-astra").order, ["kaggle", "kaggle:gpt-6.3-astra"]);
   assert.equal(parseArgs(["--kaggle-model", "grok-4.7", "hi"]).kaggleModel, "grok-4.7");
   assert.equal(kaggleModel(undefined, { KAGGLE_PANEL_MODEL: "custom-m" }), "custom-m");
   assert.equal(kaggleModel("flag-m", { KAGGLE_PANEL_MODEL: "custom-m" }), "flag-m");
@@ -364,6 +364,28 @@ test("kaggle: a failed step reports stderr, not the progress lines of stdout", a
   assert.equal(r.ok, false);
   assert.match(r.reason, /REAL ERROR/);
   assert.doesNotMatch(r.reason, /progress/);
+});
+
+test("kaggle: uvx install notes on stderr do not hide the error on stdout", async (t) => {
+  resetKaggleCache();
+  const dir = makeTempDir();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const cli = path.join(dir, "uv.mjs");
+  fs.writeFileSync(cli, 'process.stderr.write("Installed 33 packages in 30ms\\n"); process.stdout.write("REAL ERROR"); process.exitCode = 1;');
+  const r = await ENGINES.kaggle({ prompt: "uv noise", env: { KAGGLE_CLI_JSON: JSON.stringify([process.execPath, cli]) } });
+  assert.match(r.reason, /REAL ERROR/);
+  assert.doesNotMatch(r.reason, /Installed/);
+});
+
+test("kaggle: a missing login says how to log in", async (t) => {
+  resetKaggleCache();
+  const dir = makeTempDir();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const cli = path.join(dir, "noauth.mjs");
+  fs.writeFileSync(cli, 'process.stderr.write("Installed 33 packages in 30ms\\n"); process.stdout.write("Authentication required to call the Kaggle API.\\n\\nOption B"); process.exitCode = 1;');
+  const r = await ENGINES.kaggle({ prompt: "no auth", env: { KAGGLE_CLI_JSON: JSON.stringify([process.execPath, cli]) } });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /not logged in to Kaggle; run: uvx .*kaggle auth login/);
 });
 
 test("kaggle: parseKaggleQuota parses sample output", () => {

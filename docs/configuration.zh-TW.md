@@ -84,7 +84,7 @@ consult 小組的覆寫變數：`COPILOT_BRIDGE_BIN`、`CODEX_BRIDGE_BIN`、`AGY
 | `GEMINI_TIMEOUT` | `150` | 整條 gemini 鏈的秒數預算，上限 600 |
 | `GEMINI_MAX_TOKENS` | `16000` | 送給 Gemini 的 `max_tokens` |
 | `GEMINI_BASE` | `https://generativelanguage.googleapis.com/v1beta/openai` | Gemini API 的 base URL |
-| `OPENCODE_CHAIN` | `hy4-flash-free,big-pickle,mimo-v2.6-flash-free,nemotron-3.5-super-vl-free,flint-v1.1-free` | opencode 引擎的備援鏈 |
+| `OPENCODE_CHAIN` | `big-pickle,mimo-v2.6-flash-free,nemotron-3.5-super-vl-free` | opencode 引擎的備援鏈 |
 | `OPENCODE_TIMEOUT` | `120` | 整條 opencode 鏈的秒數預算，上限 600 |
 | `OPENCODE_PATH` | (PATH) | 覆寫 `opencode` 執行檔 |
 | `DS_UPSTREAM` | (未設定) | 設成 `deepseek` 時，即使有 OpenRouter 金鑰，`dsapi` 也直接走官方 API |

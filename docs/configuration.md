@@ -84,7 +84,7 @@ Overrides for the consult panel: `COPILOT_BRIDGE_BIN`, `CODEX_BRIDGE_BIN`, `AGY_
 | `GEMINI_TIMEOUT` | `150` | Whole gemini chain budget in seconds; capped at 600 |
 | `GEMINI_MAX_TOKENS` | `16000` | `max_tokens` sent to Gemini |
 | `GEMINI_BASE` | `https://generativelanguage.googleapis.com/v1beta/openai` | Gemini API base URL |
-| `OPENCODE_CHAIN` | `hy4-flash-free,big-pickle,mimo-v2.6-flash-free,nemotron-3.5-super-vl-free,flint-v1.1-free` | Fallback chain of the opencode engine |
+| `OPENCODE_CHAIN` | `big-pickle,mimo-v2.6-flash-free,nemotron-3.5-super-vl-free` | Fallback chain of the opencode engine |
 | `OPENCODE_TIMEOUT` | `120` | Whole opencode chain budget in seconds; capped at 600 |
 | `OPENCODE_PATH` | (PATH) | Override the `opencode` executable |
 | `DS_UPSTREAM` | (unset) | `deepseek` forces the official API for `dsapi` even when an OpenRouter key exists |
