@@ -55,7 +55,7 @@ consult 小組的覆寫變數：`COPILOT_BRIDGE_BIN`、`CODEX_BRIDGE_BIN`、`AGY
 | `NIM_MAX_TOKENS` | `8192` | 傳給 NIM 的 `max_tokens` |
 | `NIM_TIMEOUT` | `600` | NIM 逾時時間（正數，單位為秒），上限 600，不受 `CONSULT_TIMEOUT` 影響。MCP 註冊需設定 `"timeout": 660000` 或更大才能用滿 |
 | `NIM_MODELS_CHECK_DAYS` | `14` | NIM 新模型檢查的間隔（正數，單位為天） |
-| `CONSULT_EXTRA_MODELS` | `8` | 預設順序後面要多加幾個免費 LLM 小組成員（設 `0` 關閉）；排除和小組同名的模型（正規化後比對預設值、備援鏈、環境變數與命令列覆寫及 `--order`），CLI 序列執行時 `opencode:` 最多挑 1 個，並依正規化名稱去重；依 Artificial Analysis Intelligence Index（artificialanalysis.ai，經由 OpenRouter 取得）排序，健康優先（健康新家族、健康同家族、降權新家族、降權同家族；未評分模型須更新探測回傳 HTTP 200 且有文字內容才算；探測前先排除非 LLM 名稱）；更新探測回 4xx（不含 429）會標記略過，列清單失敗保留舊候選且不更新 `checkedAt`，探測成功不會清除 `timeoutAt`（只有實際 consult 成功才清，滿 7 天自動到期）；每 14 天更新一次（最多同時 8 個探測） |
+| `CONSULT_EXTRA_MODELS` | `8` | 預設順序後面再加幾個免費 LLM 成員（設 `0` 關閉）。和小組既有模型同名的不加（正規化後比對預設值、備援鏈、環境變數與命令列覆寫及 `--order`），正規化後同名的也只留一個；CLI 依序執行時，`opencode:` 最多挑 1 個。依 Artificial Analysis Intelligence Index（artificialanalysis.ai，經由 OpenRouter 取得）排序，健康的模型排前面（健康新家族、健康同家族、降權新家族、降權同家族）。沒有分數的模型，更新時的探測要回傳 HTTP 200 且有文字內容才列入；名稱看得出不是 LLM 的，探測前就排除。更新探測回 4xx（429 除外）的模型會被標記起來、之後略過；模型清單抓不到時沿用舊的候選名單，`checkedAt` 也不更新。探測成功不會清除 `timeoutAt`（只有實際 consult 成功才清，滿 7 天自動到期）。每 14 天更新一次（最多同時 8 個探測） |
 | `CONSULT_EXTRA_TIMEOUT` | `180` | 額外 `nim:` / `opencode:` 小組成員與背景平行探測的逾時秒數；一般 `nim` 與 `openrouter` 項目維持各自原本的逾時設定 |
 | `OPENROUTER_API_KEY` | （未設定） | OpenRouter 金鑰，優先於金鑰檔案 |
 | `OPENROUTER_KEY_PATH` | `~/.secrets/openrouter-key`（備援：`~/.openrouter-key`） | 未設 `OPENROUTER_API_KEY` 時可指定金鑰檔案（取第一個 `sk-or-...` 字串） |

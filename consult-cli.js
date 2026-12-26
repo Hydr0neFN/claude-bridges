@@ -124,11 +124,17 @@ async function cliEntry() {
     process.exit(0);
   } else if (args.checkExtraModels) {
     const { skipped, cache } = await refreshExtraModels({ force: true });
-    const picks = pickExtraModels(cache, extraModelsLimit());
+    // Same exclusions and OpenCode cap as a default-order run, so the list matches what a consult asks.
+    const picks = pickExtraModels(cache, extraModelsLimit(), Date.now(), buildPanelModelSet(args, process.env, []), undefined, {
+      maxOpenCode: cliSerialEnabled() ? 1 : Infinity,
+    });
     if (skipped === "disabled") console.log("[consult] extra models: disabled (CONSULT_EXTRA_MODELS=0)");
-    else if (cache?.error) console.log(`[consult] extra models: check failed: ${cache.error}`);
-    else if (!picks.length) console.log("[consult] extra models: none picked");
-    else for (const p of picks) console.log(`${p.spec} ${p.score ?? "unscored"}`);
+    else {
+      // One source can fail while the other still gives picks: print both.
+      if (cache?.error) console.log(`[consult] extra models: check failed: ${cache.error}`);
+      if (!picks.length) console.log("[consult] extra models: none picked");
+      else for (const p of picks) console.log(`${p.spec} ${p.score ?? "unscored"}`);
+    }
     process.exit(skipped === null && cache?.error ? 1 : 0);
   } else if (args.locks || args.unlock) {
     if (args.unlock) {

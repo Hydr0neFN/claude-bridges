@@ -1521,3 +1521,30 @@ test("fix 16: reserveBlocked ignores extra nim:/opencode: members in panel.order
     false,
   );
 });
+
+test("fix 1b: a failed OpenCode listing keeps only OpenCode health; a good NIM refresh still clears NIM goneAt", async () => {
+  const c = ctx();
+  fs.writeFileSync(c.file, JSON.stringify({
+    checkedAt: T0,
+    attemptAt: T0,
+    candidates: [],
+    health: { "nim:acme/zed-1": { goneAt: T0 }, "opencode:old-oc-free": { goneAt: T0 } },
+    error: null,
+  }));
+  const { cache } = await refreshExtraModels({
+    ...c,
+    force: true,
+    now: T0 + 2 * DAY,
+    fetchImpl: async (url) => {
+      if (url === OPENROUTER_MODELS_URL) return orRes([{ id: "acme/zed-1", score: 30 }]);
+      if (url.endsWith("/v1/models")) return new Response(JSON.stringify({ data: [{ id: "acme/zed-1" }] }), { status: 200 });
+      throw new Error(`unexpected fetch: ${url}`);
+    },
+    listOpenCode: async () => {
+      throw new Error("opencode exit 1");
+    },
+    probe: async () => ({ ok: true, status: 200, text: "ok" }),
+  });
+  assert.equal(cache.health["nim:acme/zed-1"]?.goneAt, undefined);
+  assert.equal(cache.health["opencode:old-oc-free"]?.goneAt, T0);
+});
