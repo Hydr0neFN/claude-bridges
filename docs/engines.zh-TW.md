@@ -164,11 +164,11 @@ NIM 經常新增模型，因此只要存在 NIM 金鑰，使用到 `nim` 的 con
   `{checkedAt, attemptAt, baselineAt, seen, new: [ids], error}`；其中絕不會包含金鑰。`checkedAt` 是最近一次成功取得清單的時間
   （失敗時不變），`attemptAt` 是最近一次嘗試的時間。當 `checkedAt` 已超過檢查間隔且 `attemptAt` 已超過一天時才會再次檢查，
   因此清單服務失敗時會每天重試，而不是等上兩週。
-- 通知節流：通知最多顯示 3 次，之後靜默一天（出現新的檢查結果則重新計算）。狀態存放在快取旁的 `nim-notice.json`，
+- 通知節流：每台機器每週只顯示一次，所有 session 合計（出現新的檢查結果也不會提早解除靜默）。狀態存放在快取旁的 `nim-notice.json`，
   格式為 `{key, count, windowStart, cooldownUntil}`，其中 `key` = `<checkedAt>:<new ids joined by ,>`，且只有在通知實際
-  印出或附加時才會（以原子方式）寫入。所有使用端共用同一份狀態，包括遵循相同規則的外部 hook：`key` 不同就從零開始；
-  `now < cooldownUntil` 時保持靜默；若 `now - windowStart >= 24 h`（或 `now < windowStart`，即時鐘被往回調）則重設 `count` 並令 `windowStart = now`；
-  接著 `count += 1`，當 `count >= 3` 時設定 `cooldownUntil = now + 24 h`。檔案不存在或損毀視為「顯示」；
+  印出或附加時才會（以原子方式）寫入。所有使用端共用同一份狀態，包括遵循相同規則的外部 hook：`key` 不同時 `count` 與 `windowStart` 歸零，但保留 `cooldownUntil`；`cooldownUntil` 若晚於 `now + 7 天` 就忽略；
+  `now < cooldownUntil` 時保持靜默；若 `now - windowStart >= 7 天`（或 `now < windowStart`，即時鐘被往回調）則重設 `count` 並令 `windowStart = now`；
+  接著 `count += 1`，當 `count >= 1` 時設定 `cooldownUntil = now + 7 天`。檔案不存在或損毀視為「顯示」；
   節流檔案的任何錯誤都不會中斷 consult 執行。
 - 以下兩個旗標不需要在順序中包含 `nim`。
 - `node consult-cli.js --check-nim-models` 立即強制檢查並印出通知（或 `no new models`）。

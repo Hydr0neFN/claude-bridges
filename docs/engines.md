@@ -181,12 +181,12 @@ on the free tier, so treat it as a hint.
   `{checkedAt, attemptAt, baselineAt, seen, new: [ids], error}`; it never contains the key. `checkedAt` is the last
   successful listing (unchanged by a failure), `attemptAt` the last attempt. A check is due when `checkedAt` is older than
   the interval and `attemptAt` is older than one day, so a failing catalog is retried daily instead of waiting two weeks.
-- Notice throttle: the notice is shown at most 3 times, then stays silent for a day (a new check result starts over).
+- Notice throttle: the notice is shown once per week per machine, over all sessions (a new check result does not end the silence).
   The state lives in `nim-notice.json` next to the cache, `{key, count, windowStart, cooldownUntil}` with
   `key` = `<checkedAt>:<new ids joined by ,>`, and is written (atomically) only when the notice is actually printed
   or appended. It is shared by every consumer, including external hooks that follow the same rule: if `key` differs,
-  start from zero; stay silent while `now < cooldownUntil`; if `now - windowStart >= 24 h` (or `now < windowStart`, a clock that moved back) reset `count` and set
-  `windowStart = now`; then `count += 1` and set `cooldownUntil = now + 24 h` once `count >= 3`. A missing or
+  `count` and `windowStart` start from zero but `cooldownUntil` stays; ignore a `cooldownUntil` later than `now + 7 days`; stay silent while `now < cooldownUntil`; if `now - windowStart >= 7 days` (or `now < windowStart`, a clock that moved back) reset `count` and set
+  `windowStart = now`; then `count += 1` and set `cooldownUntil = now + 7 days` once `count >= 1`. A missing or
   corrupt file means "show"; throttle-file errors never break a consult run.
 - Both flags below work without `nim` in an order.
 - `node consult-cli.js --check-nim-models` forces a check now and prints the notice (or `no new models`).

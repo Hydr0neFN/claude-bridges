@@ -14,6 +14,7 @@ import {
 const FAKE_KEY = "nv" + "api-" + "x".repeat(20);
 
 const DAY = 24 * 60 * 60 * 1000;
+const WEEK = 7 * DAY;
 const T0 = Date.UTC(2026, 9, 10);
 const modelsRes = (ids) => new Response(JSON.stringify({ data: ids.map((id) => ({ id })) }), { status: 200 });
 
@@ -253,7 +254,7 @@ const KEY = "1:a/b,c/d";
 test("noticeAllowed: shows at t=0, silent until day-1, shows again after the cooldown", () => {
   const base = T0;
   let state = null;
-  const seq = [0, 1, 2, DAY - 1, DAY, DAY + 5, 2 * DAY + 10].map((dt) => {
+  const seq = [0, 1, 2, WEEK - 1, WEEK, WEEK + 5, 2 * WEEK + 10].map((dt) => {
     const next = noticeAllowed(state, KEY, base + dt);
     if (next) state = next;
     return !!next;
@@ -264,22 +265,25 @@ test("noticeAllowed: shows at t=0, silent until day-1, shows again after the coo
 
 test("noticeAllowed: states written and the cooldown boundary", () => {
   const s1 = noticeAllowed(null, KEY, T0);
-  assert.deepEqual(s1, { key: KEY, count: 1, windowStart: T0, cooldownUntil: T0 + DAY });
-  assert.equal(noticeAllowed(s1, KEY, T0 + DAY - 1), null);
-  const s2 = noticeAllowed(s1, KEY, T0 + DAY);
-  assert.deepEqual(s2, { key: KEY, count: 1, windowStart: T0 + DAY, cooldownUntil: T0 + 2 * DAY });
+  assert.deepEqual(s1, { key: KEY, count: 1, windowStart: T0, cooldownUntil: T0 + WEEK });
+  assert.equal(noticeAllowed(s1, KEY, T0 + WEEK - 1), null);
+  const s2 = noticeAllowed(s1, KEY, T0 + WEEK);
+  assert.deepEqual(s2, { key: KEY, count: 1, windowStart: T0 + WEEK, cooldownUntil: T0 + 2 * WEEK });
 });
 
 test("noticeAllowed: window rollover resets the count", () => {
   const s = { key: KEY, count: 1, windowStart: 0, cooldownUntil: 0 };
-  assert.deepEqual(noticeAllowed(s, KEY, DAY), { key: KEY, count: 1, windowStart: DAY, cooldownUntil: 2 * DAY });
-  assert.equal(noticeAllowed(s, KEY, DAY - 1).count, 2);
+  assert.deepEqual(noticeAllowed(s, KEY, WEEK), { key: KEY, count: 1, windowStart: WEEK, cooldownUntil: 2 * WEEK });
+  assert.equal(noticeAllowed(s, KEY, WEEK - 1).count, 2);
 });
 
-test("noticeAllowed: a new key resets even during a cooldown; unusable state counts as none", () => {
-  const cooling = { key: KEY, count: 1, windowStart: 5, cooldownUntil: 5 + DAY };
+test("noticeAllowed: a new key does not end a cooldown; unusable state counts as none", () => {
+  const cooling = { key: KEY, count: 1, windowStart: 5, cooldownUntil: 5 + WEEK };
   assert.equal(noticeAllowed(cooling, KEY, 6), null);
-  assert.equal(noticeAllowed(cooling, "other", 6).count, 1);
+  assert.equal(noticeAllowed(cooling, "other", 6), null);
+  assert.deepEqual(noticeAllowed({ ...cooling, count: 9 }, "other", 5 + WEEK), { key: "other", count: 1, windowStart: 5 + WEEK, cooldownUntil: 5 + 2 * WEEK });
+  // A cooldown further away than one window (clock moved back) does not hold.
+  assert.ok(noticeAllowed({ ...cooling, cooldownUntil: 7 + WEEK }, KEY, 6));
   for (const bad of [null, undefined, "x", 42, [], {}, { key: KEY, count: "a", windowStart: null, cooldownUntil: "z" }]) {
     const n = noticeAllowed(bad, KEY, 100);
     assert.equal(n.count, 1, JSON.stringify(bad));
@@ -318,13 +322,14 @@ test("nimNoticeGate: state is written only on commit, 1 show then silent, no str
   assert.ok(nimNoticeGate(cache, { file, now: T0 }).text);
   g1.commit();
   assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), {
-    key: noticeKey(cache), count: 1, windowStart: T0, cooldownUntil: T0 + DAY,
+    key: noticeKey(cache), count: 1, windowStart: T0, cooldownUntil: T0 + WEEK,
   });
   assert.equal(nimNoticeGate(cache, { file, now: T0 + 1 }).text, null);
-  assert.equal(nimNoticeGate(cache, { file, now: T0 + DAY - 1 }).text, null);
-  assert.ok(nimNoticeGate(cache, { file, now: T0 + DAY }).text);
-  // A new check result (new key) starts over.
-  assert.ok(nimNoticeGate({ checkedAt: T0 + 5, new: ["e/f"] }, { file, now: T0 + 3 }).text);
+  assert.equal(nimNoticeGate(cache, { file, now: T0 + WEEK - 1 }).text, null);
+  assert.ok(nimNoticeGate(cache, { file, now: T0 + WEEK }).text);
+  // A new check result (new key) waits for the end of the silence too.
+  assert.equal(nimNoticeGate({ checkedAt: T0 + 5, new: ["e/f"] }, { file, now: T0 + 3 }).text, null);
+  assert.ok(nimNoticeGate({ checkedAt: T0 + 5, new: ["e/f"] }, { file, now: T0 + WEEK }).text);
   assert.deepEqual(fs.readdirSync(c.dir).filter((f) => f.endsWith(".tmp")), []);
 });
 
@@ -349,7 +354,7 @@ test("nimNoticeGate: corrupt or unreadable throttle file fails open; unwritable 
 
 test("noticeAllowed: a clock that moved back (now < windowStart) starts a fresh window", () => {
   const s = { key: KEY, count: 0, windowStart: T0 + 10 * 1000, cooldownUntil: 0 };
-  assert.deepEqual(noticeAllowed(s, KEY, T0), { key: KEY, count: 1, windowStart: T0, cooldownUntil: T0 + DAY });
+  assert.deepEqual(noticeAllowed(s, KEY, T0), { key: KEY, count: 1, windowStart: T0, cooldownUntil: T0 + WEEK });
 });
 
 test("nimNoticeGate: commit re-reads the file, so runs decided on the same stale state do not lose updates", () => {
@@ -362,7 +367,7 @@ test("nimNoticeGate: commit re-reads the file, so runs decided on the same stale
   assert.ok(gates.every((g) => g.text));
   // ... and commit one after another (e.g. minutes later): the first commit starts the cooldown.
   gates[0].commit();
-  assert.deepEqual(read(), { key: noticeKey(cache), count: 1, windowStart: T0 + 1, cooldownUntil: T0 + 1 + DAY });
+  assert.deepEqual(read(), { key: noticeKey(cache), count: 1, windowStart: T0 + 1, cooldownUntil: T0 + 1 + WEEK });
   // The remaining ones find the cooldown already in force and leave the state alone.
   const before = fs.readFileSync(file, "utf8");
   gates[1].commit();
