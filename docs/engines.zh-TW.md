@@ -17,9 +17,9 @@
 | `gemini` | Google Gemini API（OpenAI 相容端點，HTTP，非 CLI） | Google AI Studio 免費方案金鑰（依序找 `GEMINI_API_KEY`、`GEMINI_KEY_PATH`、`~/.secrets/gemini-api-key`，找不到再用 `~/.gemini-api-key`）；也可以另外放第二把金鑰（依序找 `GEMINI_API_KEY_2`、`GEMINI_KEY2_PATH`、`~/.secrets/gemini-api-key-2`），第一把回 401/403/429 時，改用第二把重試同一個模型；僅傳 prompt；列入預設順序；順序裡沒有 `gemini` 時，它是 `agy` 的自動備援 |
 | `azure` | Azure OpenAI 聊天補全（HTTP，非 CLI） | Azure 訂閱金鑰（`AZURE_OPENAI_KEY` 或 `~/.secrets/azure-openai-key`，備援為 `~/.azure-openai-key`）加端點（`AZURE_OPENAI_ENDPOINT` 或 `~/.azure-openai-endpoint`）；`AZURE_REASONING_EFFORT` 預設為 `high`（`none` 則省略）；列入預設順序（在 `opencode` 之後）；單一模型、無備援鏈；僅傳 prompt |
 | `vertex` | Google Cloud Vertex AI OpenAI 相容端點，location `global`（HTTP，非 CLI） | GCP 服務帳號金鑰檔 `~/.secrets/gcp-vertex-key.json`（備援為 `~/.gcp-vertex-key.json`；可用 `VERTEX_KEY_FILE` 覆寫；專案由 `VERTEX_PROJECT` 或金鑰檔中的 `project_id` 取得）；模型格式 `<publisher>/<model>`，預設 `google/gemini-helium`；會實際扣款，所以不在任何預設順序裡，要用就自己指定（2026-11-29 從 `consult-cli` 的預設移除，2026-12-22 從 MCP 的預設移除）；每次呼叫單一模型、無備援鏈；僅傳 prompt |
-| `kaggle` | Kaggle Benchmarks，透過官方 `kaggle` CLI（用 `uvx` 執行） | Kaggle 帳號登入；預設模型 `gpt-6.3-astra`，`kaggle:<model>` 可指定其他模型；每個 prompt 會存成你帳號裡的私人 task；每日或每月免費額度剩不到 $0.05 就略過；一題約 2 分鐘；只看得到 prompt 文字 |
+| `kaggle` | Kaggle Benchmarks，透過官方 `kaggle` CLI（用 `uvx` 執行） | Kaggle 帳號登入；預設模型 `grok-4.7`，`kaggle:<model>` 可指定其他模型；每個 prompt 會存成你帳號裡的私人 task；每日或每月免費額度剩不到 $0.05 就略過；一題約 2 分鐘；只看得到 prompt 文字 |
 
-預設順序有兩套。`consult-cli` 是 `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle:gpt-6.3-astra,kaggle:grok-4.7`；MCP 的 `consult-bridge` 是
+預設順序有兩套。`consult-cli` 是 `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle`；MCP 的 `consult-bridge` 是
 `copilot,codex,deepseek,nim,openrouter,opencode,azure,gemini`（`lib/args.js`）。
 `CONSULT_ORDER` 兩邊都能覆寫。
 
