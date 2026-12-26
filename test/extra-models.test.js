@@ -1548,3 +1548,15 @@ test("fix 1b: a failed OpenCode listing keeps only OpenCode health; a good NIM r
   assert.equal(cache.health["nim:acme/zed-1"]?.goneAt, undefined);
   assert.equal(cache.health["opencode:old-oc-free"]?.goneAt, T0);
 });
+
+test("fix 11b: a stale lock that cannot be removed gives up instead of spinning", { timeout: 10000 }, async () => {
+  const c = ctx();
+  // A directory at the lock path: unlink fails on every platform, and the old mtime makes it stale.
+  const lock = `${c.file}.lock`;
+  fs.mkdirSync(lock, { recursive: true });
+  const old = new Date(Date.now() - 60 * 60 * 1000);
+  fs.utimesSync(lock, old, old);
+  const started = Date.now();
+  assert.equal(await withCacheLock(c.file, () => "done"), "done");
+  assert.ok(Date.now() - started < 5000);
+});
