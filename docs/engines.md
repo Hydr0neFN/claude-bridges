@@ -209,7 +209,7 @@ same-family models may still be queued because not every queued model answers.
 - Refresh probes eligible candidates with **at most 8 requests in flight** and timeout `CONSULT_EXTRA_TIMEOUT` (default `180` s).
   Scored models keep the existing probe rule; an **unscored** model (no Artificial Analysis score) is kept only if its refresh probe
   returned HTTP 200 with a non-empty text answer (timeouts and 429 do not qualify it). The cache stores eligible candidates
-  `{spec, score, vendor, stem}` (`score` is `null` for unscored) plus per-model `health: {spec: {timeoutAt?, goneAt?}}` in
+  `{spec, score, vendor, stem}` (`score` is `null` for unscored) plus per-model `health: {spec: {timeoutAt?, strikes?, goneAt?}}` in
   `~/.cache/claude-bridges/extra-models.json` (or `$CLAUDE_BRIDGES_CACHE_DIR/extra-models.json`), and clears `goneAt` on a
   successful refresh. Refreshes every 14 days in a detached background process; retries a failed refresh after 1 day. A failed
   score fetch or model listing (NIM/OpenCode HTTP error, non-zero exit, or exception) is not treated as success: it keeps the
