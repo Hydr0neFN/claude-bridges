@@ -209,18 +209,16 @@ same-family models may still be queued because not every queued model answers.
 - Refresh probes eligible candidates with **at most 8 requests in flight** and timeout `CONSULT_EXTRA_TIMEOUT` (default `180` s).
   Scored models keep the existing probe rule; an **unscored** model (no Artificial Analysis score) is kept only if its refresh probe
   returned HTTP 200 with a non-empty text answer (timeouts and 429 do not qualify it). The cache stores eligible candidates
-  `{spec, score, vendor, stem}` (`score` is `null` for unscored) plus per-model `health: {spec: {timeoutAt?, goneAt?}}` in
+  `{spec, score, vendor, stem}` (`score` is `null` for unscored) plus per-model `health: {spec: {timeoutAt?, strikes?, goneAt?}}` in
   `~/.cache/claude-bridges/extra-models.json` (or `$CLAUDE_BRIDGES_CACHE_DIR/extra-models.json`), and clears `goneAt` on a
   successful refresh. Refreshes every 14 days in a detached background process; retries a failed refresh after 1 day. A failed
   score fetch or model listing (NIM/OpenCode HTTP error, non-zero exit, or exception) is not treated as success: it keeps the
   previous candidates of that source, records the error, and does not advance `checkedAt` (a missing NIM key or missing
   `opencode` binary stays a normal skip). No cache means the run proceeds without extras.
-- Picks are chosen at read time (no refresh needed after a health change): drop models with `goneAt` and exact same-model matches
-  with the panel (including CLI/env overrides, env chains, and `--order` specs), skip models that timed out in the last 7 days,
-  deduplicate by normalised name, cap `opencode:`
+- Picks are chosen at read time (no refresh needed after a health change): drop models with `goneAt`, models with 3 strikes, and exact same-model matches
+  with the panel (including CLI/env overrides, env chains, and `--order` specs), deduplicate by normalised name, cap `opencode:`
   extras at 1 when CLI engines run serially (`cliSerialEnabled()`), and rank new families ahead of same families (within each
-  group: scored descending, then unscored). A skipped model leaves its slot to the next candidate; if none is left, the run
-  has fewer extras.
+  group: scored descending, then unscored).
 - After a run, `consult-cli` prints one line per family with 2 or more **successful** answers.
   The family has **one vote** and its answering members share it (all agree = 1 vote; a split divides it):
   `[consult] same family, 1 vote shared: <label> (0.5), <label> (0.5)` (also written to `--out-dir`'s `_done` file, compact scored output, and
@@ -231,12 +229,12 @@ same-family models may still be queued because not every queued model answers.
   and `copilot:auto` = `unknown` (never grouped).
 - Health is recorded immediately as each extra member settles (including straggler cuts and early exits), using a cross-process
   lock file, re-read, temp file, and atomic rename writes:
-  - timeout (run or probe; includes "no response headers", straggler cut, and HTTP 429 after retries) sets `timeoutAt` (skipped for 7 days);
-  - a successful **consult** answer clears `timeoutAt` (a refresh probe success does not clear `timeoutAt`; it still expires after 7 days);
+  - timeout (run or probe; includes "no response headers", straggler cut, and HTTP 429 after retries) sets `timeoutAt` and adds one strike (the count restarts when the
+    previous timeout is 7 days old or more). Below 3 strikes the model is picked as normal. With 3 strikes it is skipped until
+    7 days after the last one, and `--check-extra-models` lists it;
+  - a successful **consult** answer clears `timeoutAt` and the strikes (a refresh probe success does not clear `timeoutAt`; it still expires after 7 days);
   - HTTP 404, 410, or "model unavailable" on a run, or any HTTP 4xx except 429 on a refresh probe, sets `goneAt` (skipped until the next successful refresh);
   - other errors (5xx, network errors, and run-time auth errors) leave health unchanged.
-- A default-order run warns on stderr when skipped or gone models leave fewer than `CONSULT_EXTRA_MODELS` extras, or
-  when no extra is available. The same lines follow the summary (`data.warnings` in `--json`), and `--check-extra-models` prints them.
 - `CONSULT_EXTRA_TIMEOUT` (default `180` s) applies to extra `nim:<id>` and `opencode:<name>` members only; normal `nim` and
   `openrouter` entries keep their own timeouts and `reserveBlocked` behaviour.
 - `node consult-cli.js --check-extra-models` forces a refresh now and prints picked models with their scores, one per line.
