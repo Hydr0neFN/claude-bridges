@@ -215,11 +215,10 @@ same-family models may still be queued because not every queued model answers.
   score fetch or model listing (NIM/OpenCode HTTP error, non-zero exit, or exception) is not treated as success: it keeps the
   previous candidates of that source, records the error, and does not advance `checkedAt` (a missing NIM key or missing
   `opencode` binary stays a normal skip). No cache means the run proceeds without extras.
-- Picks are chosen at read time (no refresh needed after a health change): drop models with `goneAt` and exact same-model matches
+- Picks are chosen at read time (no refresh needed after a health change): drop models with `goneAt`, models with 3 strikes, and exact same-model matches
   with the panel (including CLI/env overrides, env chains, and `--order` specs), deduplicate by normalised name, cap `opencode:`
-  extras at 1 when CLI engines run serially (`cliSerialEnabled()`), and rank **healthy models ahead of demoted models**:
-  healthy new family, healthy same family, demoted new family, demoted same family (within each group: scored descending, then
-  unscored; a demoted model never beats a healthy one, even with limit 1).
+  extras at 1 when CLI engines run serially (`cliSerialEnabled()`), and rank new families ahead of same families (within each
+  group: scored descending, then unscored).
 - After a run, `consult-cli` prints one line per family with 2 or more **successful** answers.
   The family has **one vote** and its answering members share it (all agree = 1 vote; a split divides it):
   `[consult] same family, 1 vote shared: <label> (0.5), <label> (0.5)` (also written to `--out-dir`'s `_done` file, compact scored output, and
@@ -230,9 +229,9 @@ same-family models may still be queued because not every queued model answers.
   and `copilot:auto` = `unknown` (never grouped).
 - Health is recorded immediately as each extra member settles (including straggler cuts and early exits), using a cross-process
   lock file, re-read, temp file, and atomic rename writes:
-  - timeout (run or probe; includes "no response headers", straggler cut, and HTTP 429 after retries) sets `timeoutAt` and adds one strike (demoted 7 days; the count
-    restarts when the previous timeout is 7 days old or more). With 3 strikes the model is skipped until 7 days after the last
-    one, and `--check-extra-models` lists it;
+  - timeout (run or probe; includes "no response headers", straggler cut, and HTTP 429 after retries) sets `timeoutAt` and adds one strike (the count restarts when the
+    previous timeout is 7 days old or more). Below 3 strikes the model is picked as normal. With 3 strikes it is skipped until
+    7 days after the last one, and `--check-extra-models` lists it;
   - a successful **consult** answer clears `timeoutAt` and the strikes (a refresh probe success does not clear `timeoutAt`; it still expires after 7 days);
   - HTTP 404, 410, or "model unavailable" on a run, or any HTTP 4xx except 429 on a refresh probe, sets `goneAt` (skipped until the next successful refresh);
   - other errors (5xx, network errors, and run-time auth errors) leave health unchanged.
