@@ -37,6 +37,8 @@ import {
   pickExtraModels,
   extraModelsLimit,
   extraTimeoutSec,
+  extraCachePath,
+  extraWarningLines,
   recordExtraHealth,
   flushExtraHealth,
   sameFamilyGroups,
@@ -134,6 +136,14 @@ async function cliEntry() {
       if (cache?.error) console.log(`[consult] extra models: check failed: ${cache.error}`);
       if (!picks.length) console.log("[consult] extra models: none picked");
       else for (const p of picks) console.log(`${p.spec} ${p.score ?? "unscored"}`);
+      const warnings = extraWarningLines({
+        cache,
+        picks,
+        limit: extraModelsLimit(),
+        excluded: buildPanelModelSet(args, process.env, []),
+        file: extraCachePath(),
+      });
+      for (const line of warnings) console.log(line);
     }
     process.exit(skipped === null && cache?.error ? 1 : 0);
   } else if (args.locks || args.unlock) {
@@ -208,12 +218,18 @@ async function main(args) {
   }
   // Only default-order runs append cached extra models (and trigger a detached refresh when stale).
   const extraSet = new Set();
+  // Printed before the run, and again with the summary when the pool is short.
+  const extraNotes = [];
   const excludedModels = buildPanelModelSet(args, process.env, order);
   const serialActive = cliSerialEnabled();
   if (isDefaultOrder && !args.debate && !args.round2) {
     const extras = peekExtraModels({
       excluded: excludedModels,
       maxOpenCode: serialActive ? 1 : Infinity,
+      warn: (line) => {
+        extraNotes.push(line);
+        console.error(line);
+      },
     });
     for (const { spec } of extras) {
       if (!order.includes(spec)) {
@@ -395,6 +411,7 @@ ${tally}`);
     json: args.json,
     scoreWanted: shouldScorePanel({ mode, noScore: args.noScore }),
     models: panelModels(args),
+    notes: extraNotes,
   }, {
     endStatus: (msg) => status.end(msg),
     onExtraSettle: (name, r) => (extraSet.has(name) ? recordExtraHealth(name, r) : undefined),
@@ -471,6 +488,7 @@ export async function executeModeAll(
     json = false,
     scoreWanted = true,
     models = {},
+    notes = [],
   },
   deps = {},
 ) {
@@ -503,7 +521,8 @@ export async function executeModeAll(
   });
   const summary = summaryLine(results);
   const failMsg = summary ? null : `consult: all engines failed.\n${results.map((r) => `- ${r.engine}: ${r.reason}`).join("\n")}`;
-  const familyLines = summary ? sameFamilyLines(results, models) : [];
+  const shortPool = notes.some((line) => line.startsWith("[consult] WARNING"));
+  const familyLines = summary ? [...sameFamilyLines(results, models), ...(shortPool ? notes : [])] : [];
   const doneText = familyLines.length ? `${summary}\n${familyLines.join("\n")}` : (summary || failMsg);
   endStatus(summary || failMsg);
   const answers = summary && scoreWanted ? results.filter((r) => r.ok).map((r) => ({ engine: r.engine, text: r.body ?? "" })) : null;
@@ -520,6 +539,7 @@ export async function executeModeAll(
   }
   if (json) {
     const env = runEnvelope({ mode: "all", results, outDir: outDir || undefined, models });
+    if (notes.length) env.data.warnings = notes;
     if (score) {
       const { table: _table, ...scoreData } = score;
       env.data.score = scoreData;

@@ -10,7 +10,9 @@ import {
   DEFAULT_EXTRA_TIMEOUT_SEC,
   MAX_PROBE_CONCURRENCY,
   NON_LLM_SUBSTRINGS,
-  TIMEOUT_DEMOTE_MS,
+  TIMEOUT_SKIP_MS,
+  extraWarningLines,
+  timedOutSkips,
   normalizeModelName,
   family,
   buildScoreIndex,
@@ -256,14 +258,10 @@ test("refreshExtraModels: stores ALL eligible candidates with vendor/stem, recor
   assert.equal(cache.health["nim:vd/delta"].timeoutAt, T0);
   assert.equal(cache.health["nim:ve/epsilon"].timeoutAt, T0);
   assert.equal(cache.health["nim:vf/zeta"], undefined);
-  // Picks computed at read time: gone dropped; healthy (vf/zeta) first, then timed-out by score.
-  assert.deepEqual(pickExtraModels(cache, 3, T0), [
-    { spec: "nim:vf/zeta", score: 35 },
-    { spec: "nim:vd/delta", score: 45 },
-    { spec: "nim:ve/epsilon", score: 40 },
-  ]);
-  // After 7 days, timeout demotion expires automatically without a refresh.
-  assert.deepEqual(pickExtraModels(cache, 3, T0 + TIMEOUT_DEMOTE_MS), [
+  // Picks computed at read time: gone and timed-out dropped, so free slots stay empty.
+  assert.deepEqual(pickExtraModels(cache, 3, T0), [{ spec: "nim:vf/zeta", score: 35 }]);
+  // After 7 days, the timeout skip expires automatically without a refresh.
+  assert.deepEqual(pickExtraModels(cache, 3, T0 + TIMEOUT_SKIP_MS), [
     { spec: "nim:vd/delta", score: 45 },
     { spec: "nim:ve/epsilon", score: 40 },
     { spec: "nim:vf/zeta", score: 35 },
@@ -306,7 +304,7 @@ test("refreshExtraModels: probes run in parallel", async () => {
   assert.equal(maxInFlight, 3);
 });
 
-test("health ordering: gone dropped; new families first (healthy then timed-out), then same-family fill", () => {
+test("health ordering: gone and timed-out dropped; new families first, then same-family fill", () => {
   const cache = {
     checkedAt: T0,
     attemptAt: T0,
@@ -326,7 +324,7 @@ test("health ordering: gone dropped; new families first (healthy then timed-out)
     },
     error: null,
   };
-  // Healthy models always beat demoted models: healthy new family, healthy same family, demoted new family.
+  // Timed-out models are never picked, also when slots stay free: new family, then same family.
   assert.deepEqual(pickExtraModels(cache, 4, T0 + DAY), [
     { spec: "nim:vc/mid-healthy", score: 50 },
     { spec: "nim:vd/low-healthy", score: 40 },
@@ -338,12 +336,10 @@ test("health ordering: gone dropped; new families first (healthy then timed-out)
     { spec: "nim:vd/low-healthy", score: 40 },
     { spec: "nim:vc/mid-healthy-2", score: 49 },
     { spec: "nim:ve/low-healthy-dup-stem", score: 39 },
-    { spec: "nim:vb/high-timedout", score: 80 },
-    { spec: "nim:vf/mid-timedout", score: 70 },
   ]);
 });
 
-test("health classification & updates: timeout/no-headers/cut/429 demote, ok clears, 404/410/unavailable set gone, auth/5xx unchanged", async () => {
+test("health classification & updates: timeout/no-headers/cut/429 skip, ok clears, 404/410/unavailable set gone, auth/5xx unchanged", async () => {
   const c = ctx();
   const initial = {
     checkedAt: T0,
@@ -369,7 +365,7 @@ test("health classification & updates: timeout/no-headers/cut/429 demote, ok cle
   assert.equal(classifyHealthOutcome({ ok: false, reason: "HTTP 500: internal server error" }), null);
   assert.equal(classifyHealthOutcome({ ok: true, body: "hi" }), "ok");
 
-  // Record timeout -> next read immediately demotes va/one without refresh
+  // Record timeout -> next read immediately skips va/one without refresh
   await recordExtraHealth("nim:va/one", { ok: false, reason: "no response headers" }, { ...c, now: T0 + DAY });
   assert.equal(peekExtraModels({ ...c, now: T0 + DAY, detach: () => {} })[0].spec, "nim:vb/two");
 
@@ -378,7 +374,7 @@ test("health classification & updates: timeout/no-headers/cut/429 demote, ok cle
   await recordExtraHealth("nim:vb/two", { ok: false, reason: "HTTP 503: service unavailable" }, { ...c, now: T0 + DAY });
   assert.equal(readExtraCache(c.file).health["nim:vb/two"], undefined);
 
-  // Success clears demotion
+  // Success clears the skip
   await recordExtraHealth("nim:va/one", { ok: true, body: "ok" }, { ...c, now: T0 + 2 * DAY });
   assert.equal(readExtraCache(c.file).health["nim:va/one"], undefined);
   assert.equal(peekExtraModels({ ...c, now: T0 + 2 * DAY, detach: () => {} })[0].spec, "nim:va/one");
@@ -636,7 +632,7 @@ test("reserveBlocked: unchanged for nim and openrouter even with extra models in
   assert.equal(reserveBlocked("nemotron-3.5-super-vl-free", panelNimOtherDone, { env, readFile: noKeyFile }), false);
 });
 
-test("unscored fill: ranks below every healthy scored model and ahead of timed-out scored models", () => {
+test("unscored fill: ranks below every scored model; timed-out and gone models are not picked", () => {
   const cache = {
     checkedAt: T0,
     attemptAt: T0,
@@ -659,7 +655,6 @@ test("unscored fill: ranks below every healthy scored model and ahead of timed-o
     { spec: "nim:vc/scored-low", score: 20 },
     { spec: "nim:vd/unscored-b", score: null },
     { spec: "nim:ve/unscored-a", score: null },
-    { spec: "nim:vb/scored-timedout", score: 80 },
   ]);
 });
 
@@ -734,8 +729,6 @@ test("unscored eligibility: requires HTTP 200 with non-empty text; timeout/429/e
   assert.deepEqual(pickExtraModels(cache, 8, T0), [
     { spec: "nim:vc/gamma-json-ok", score: null },
     { spec: "nim:vd/delta-plain-ok", score: null },
-    { spec: "nim:va/alpha-timeout", score: 50 },
-    { spec: "nim:vb/beta-429", score: 45 },
   ]);
 });
 
@@ -1200,7 +1193,6 @@ test("fix 6: refresh probe returning 4xx (not 429) marks candidate gone (removed
   assert.deepEqual(pickExtraModels(cache, 8, T0).map((p) => p.spec), [
     "nim:vf/srv-500",
     "nim:vg/net-err",
-    "nim:ve/limit-429",
   ]);
 });
 
@@ -1222,7 +1214,7 @@ test("fix 7: pickExtraModels keeps picks unique by normalizeModelName across NIM
   ]);
 });
 
-test("fix 8: pickExtraModels ranks healthy new family, healthy same family, demoted new family, demoted same family (including limit 1)", () => {
+test("fix 8: pickExtraModels skips timed-out models and ranks new family before same family (including limit 1)", () => {
   const cache = {
     checkedAt: T0,
     attemptAt: T0,
@@ -1241,10 +1233,8 @@ test("fix 8: pickExtraModels ranks healthy new family, healthy same family, demo
   assert.deepEqual(pickExtraModels(cache, 4, T0 + DAY).map((p) => p.spec), [
     "nim:vb/healthy-new",
     "nim:nvidia/healthy-same",
-    "nim:va/demoted-new",
-    "nim:nvidia/demoted-same",
   ]);
-  // Even with limit 1, a healthy same-family model beats a demoted new-family model.
+  // Even with limit 1, a healthy same-family model is picked over a timed-out new-family model.
   const onlySameAndDemoted = {
     ...cache,
     candidates: cache.candidates.filter((c) => c.spec !== "nim:vb/healthy-new"),
@@ -1286,9 +1276,9 @@ test("fix 9: refresh probe success does not clear timeoutAt; consult ok clears i
   });
   assert.equal(cache.health["nim:va/alpha"].timeoutAt, T0);
   assert.equal(cache.health["nim:vb/beta"], undefined);
-  // Still demoted before 7 days, healthy at 7 days.
-  assert.equal(pickExtraModels(cache, 2, T0 + 6 * DAY)[0].spec, "nim:vb/beta");
-  assert.equal(pickExtraModels(cache, 2, T0 + TIMEOUT_DEMOTE_MS)[0].spec, "nim:va/alpha");
+  // Still skipped before 7 days, back at 7 days.
+  assert.deepEqual(pickExtraModels(cache, 2, T0 + 6 * DAY).map((p) => p.spec), ["nim:vb/beta"]);
+  assert.equal(pickExtraModels(cache, 2, T0 + TIMEOUT_SKIP_MS)[0].spec, "nim:va/alpha");
   // Successful consult answer clears timeoutAt.
   await recordExtraHealth("nim:va/alpha", { ok: true, body: "hi" }, { ...c, now: T0 + 2 * DAY });
   assert.equal(readExtraCache(c.file).health["nim:va/alpha"], undefined);
@@ -1559,4 +1549,76 @@ test("fix 11b: a stale lock that cannot be removed gives up instead of spinning"
   const started = Date.now();
   assert.equal(await withCacheLock(c.file, () => "done"), "done");
   assert.ok(Date.now() - started < 5000);
+});
+
+test("short pool warnings: partial, empty, full with skips, and nothing to say", () => {
+  const cache = {
+    checkedAt: T0,
+    attemptAt: T0,
+    candidates: [
+      { spec: "nim:va/one", score: 60, vendor: "va", stem: "one" },
+      { spec: "nim:vb/two", score: 50, vendor: "vb", stem: "two" },
+      { spec: "nim:vc/gone", score: 40, vendor: "vc", stem: "gone" },
+    ],
+    health: { "nim:va/one": { timeoutAt: T0 }, "nim:vc/gone": { goneAt: T0, timeoutAt: T0 } },
+    error: null,
+  };
+  const now = T0 + DAY;
+  assert.deepEqual(timedOutSkips(cache, now), [{ spec: "nim:va/one", until: T0 + TIMEOUT_SKIP_MS }]);
+  const lines = (c, limit) =>
+    extraWarningLines({ cache: c, picks: pickExtraModels(c, limit, now), limit, now, file: "/tmp/extra-models.json" });
+
+  const partial = lines(cache, 2);
+  assert.match(partial[0], /WARNING: only 1 of 2 extra models are available; 1 skipped/);
+  assert.match(partial[1], /nim:va\/one \(back in 6d\)/);
+  assert.match(partial[1], /\/tmp\/extra-models\.json/);
+
+  const full = lines(cache, 1);
+  assert.equal(full.length, 1);
+  assert.doesNotMatch(full[0], /WARNING/);
+
+  const empty = lines({ ...cache, health: { ...cache.health, "nim:vb/two": { timeoutAt: T0 } } }, 2);
+  assert.match(empty[0], /WARNING: no extra model is available \(0 of 2\)/);
+
+  // A small pool with nothing skipped, extras off, and a cache that never refreshed say nothing.
+  assert.deepEqual(lines({ ...cache, health: {} }, 8), []);
+  assert.deepEqual(lines(cache, 0), []);
+  assert.deepEqual(lines({ ...cache, checkedAt: 0 }, 2), []);
+});
+
+test("peekExtraModels sends the warnings to warn()", () => {
+  const c = ctx({ CONSULT_EXTRA_MODELS: "2" });
+  fs.writeFileSync(
+    c.file,
+    JSON.stringify({
+      checkedAt: T0,
+      attemptAt: T0,
+      candidates: [{ spec: "nim:va/one", score: 60, vendor: "va", stem: "one" }],
+      health: { "nim:va/one": { timeoutAt: T0 } },
+      error: null,
+    }),
+  );
+  const warned = [];
+  const picks = peekExtraModels({ ...c, now: T0 + DAY, detach: () => {}, warn: (l) => warned.push(l) });
+  assert.deepEqual(picks, []);
+  assert.match(warned[0], /WARNING: no extra model is available/);
+});
+
+test("executeModeAll repeats a short-pool warning with the summary and in --json warnings", async () => {
+  const notes = ["[consult] WARNING: only 1 of 8 extra models are available; 2 skipped after a timeout or HTTP 429."];
+  const runPanelFake = async ({ onSettle }) => {
+    const r = { engine: "nim:va/one", ok: true, body: "hi" };
+    await onSettle(r.engine, r);
+    return [r];
+  };
+  for (const json of [false, true]) {
+    const out = [];
+    const code = await executeModeAll(
+      { prompt: "p", order: ["nim:va/one"], json, scoreWanted: false, notes },
+      { runPanel: runPanelFake, log: (s) => out.push(s), error: () => {} },
+    );
+    assert.equal(code, 0);
+    if (json) assert.deepEqual(JSON.parse(out.at(-1)).data.warnings, notes);
+    else assert.ok(out.at(-1).includes(notes[0]));
+  }
 });
