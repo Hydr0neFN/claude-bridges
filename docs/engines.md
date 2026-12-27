@@ -193,4 +193,50 @@ on the free tier, so treat it as a hint.
 - `node consult-cli.js --refresh-nim-models` runs the throttled check in-process, silently, writing only the cache
   (this is what the detached background refresh and external hooks call).
 
+### Extra panel members ranked by Artificial Analysis
+
+On default-order CLI runs (no `--order` and no `CONSULT_ORDER`), `consult-cli` appends up to `CONSULT_EXTRA_MODELS`
+(default `8`, `0` disables) extra free LLM members (`nim:<id>` and `opencode:<name>`) from its cache.
+Scores come from [artificialanalysis.ai](https://artificialanalysis.ai) via OpenRouter (`GET https://openrouter.ai/api/v1/models`,
+no auth, `benchmarks.artificial_analysis.intelligence_index`). Candidates come from NIM `GET /v1/models` (skipped when no
+NIM key exists) and `opencode models` lines matching `opencode/<name>-free` only (never paid ids). Non-LLM ids (case-insensitive
+substring match before probing: `embed`, `rerank`, `guard`, `safety`, `reward`, `parse`, `ocr`, `tts`, `asr`, `whisper`,
+`translate`, `video`, `detector`, `decision`, `decider`, `pii`, `gliner`, `calibration`, `vision`, `vlm`, `vila`, `neva`,
+`fuyu`, `deplot`, `kosmos`, `clip`, plus existing non-chat patterns) and exact **same-model** matches (normalised name) with
+models already in the panel (engine defaults and chains) are excluded. Family exclusion is replaced by family-first slot filling:
+same-family models may still be queued because not every queued model answers.
+
+- Refresh probes eligible candidates with **at most 8 requests in flight** and timeout `CONSULT_EXTRA_TIMEOUT` (default `180` s).
+  Scored models keep the existing probe rule; an **unscored** model (no Artificial Analysis score) is kept only if its refresh probe
+  returned HTTP 200 with a non-empty text answer (timeouts and 429 do not qualify it). The cache stores eligible candidates
+  `{spec, score, vendor, stem}` (`score` is `null` for unscored) plus per-model `health: {spec: {timeoutAt?, goneAt?}}` in
+  `~/.cache/claude-bridges/extra-models.json` (or `$CLAUDE_BRIDGES_CACHE_DIR/extra-models.json`), and clears `goneAt` on a
+  successful refresh. Refreshes every 14 days in a detached background process; retries a failed refresh after 1 day. A failed
+  score fetch or model listing (NIM/OpenCode HTTP error, non-zero exit, or exception) is not treated as success: it keeps the
+  previous candidates of that source, records the error, and does not advance `checkedAt` (a missing NIM key or missing
+  `opencode` binary stays a normal skip). No cache means the run proceeds without extras.
+- Picks are chosen at read time (no refresh needed after a health change): drop models with `goneAt` and exact same-model matches
+  with the panel (including CLI/env overrides, env chains, and `--order` specs), deduplicate by normalised name, cap `opencode:`
+  extras at 1 when CLI engines run serially (`cliSerialEnabled()`), and rank **healthy models ahead of demoted models**:
+  healthy new family, healthy same family, demoted new family, demoted same family (within each group: scored descending, then
+  unscored; a demoted model never beats a healthy one, even with limit 1).
+- After a run, `consult-cli` prints one line per family with 2 or more **successful** answers.
+  The family has **one vote** and its answering members share it (all agree = 1 vote; a split divides it):
+  `[consult] same family, 1 vote shared: <label> (0.5), <label> (0.5)` (also written to `--out-dir`'s `_done` file, compact scored output, and
+  `data.same_family` in `--json` when present). Canonical families: `codex`/`azure` = `openai`,
+  `agy`/`gemapp`/`gemini`/`vertex` = `google`, `deepseek`/`dsapi` = `deepseek`, `grok` = `xai`,
+  `nim`/`openrouter`/`opencode` from the model id (`stepfun-ai` = `stepfun`, `x-ai` = `xai`, `meta-llama` = `meta`,
+  `mistral` = `mistralai`, `ling` = `inclusionai`, `hy` = `tencent`),
+  and `copilot:auto` = `unknown` (never grouped).
+- Health is recorded immediately as each extra member settles (including straggler cuts and early exits), using a cross-process
+  lock file, re-read, temp file, and atomic rename writes:
+  - timeout (run or probe; includes "no response headers", straggler cut, and HTTP 429 after retries) sets `timeoutAt` (demoted 7 days);
+  - a successful **consult** answer clears `timeoutAt` (a refresh probe success does not clear `timeoutAt`; it still expires after 7 days);
+  - HTTP 404, 410, or "model unavailable" on a run, or any HTTP 4xx except 429 on a refresh probe, sets `goneAt` (skipped until the next successful refresh);
+  - other errors (5xx, network errors, and run-time auth errors) leave health unchanged.
+- `CONSULT_EXTRA_TIMEOUT` (default `180` s) applies to extra `nim:<id>` and `opencode:<name>` members only; normal `nim` and
+  `openrouter` entries keep their own timeouts and `reserveBlocked` behaviour.
+- `node consult-cli.js --check-extra-models` forces a refresh now and prints picked models with their scores, one per line.
+- `node consult-cli.js --refresh-extra-models` runs the throttled refresh silently (used by the detached background worker).
+
 Adding an engine means adding one runner to the `ENGINES` table in `lib/engines.js`.
