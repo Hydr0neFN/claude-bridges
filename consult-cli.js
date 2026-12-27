@@ -387,15 +387,17 @@ ${tally}`);
       ? `[consult] mode: first | engine: ${r.engine}${trail.length ? ` | failover: ${trail.join("; ")}` : ""}${note ? ` | note: ${note}` : ""}`
       : `consult: all engines failed.\n${trail.map((t) => `- ${t}`).join("\n")}`;
     status.end(summary);
+    const shortPool = extraNotes.some((line) => line.startsWith("[consult] WARNING"));
     if (args.json) {
       const env = runEnvelope({ mode: "first", results: ran, trail });
+      if (extraNotes.length) env.data.warnings = extraNotes;
       if (!env.ok) console.error(summary);
       console.log(JSON.stringify(env));
       return finish(env.ok ? 0 : 1);
     }
     if (r) {
       console.log(r.body);
-      console.log(`\n---\n${summary}`);
+      console.log(`\n---\n${[summary, ...(shortPool ? extraNotes : [])].join("\n")}`);
       return finish(0);
     }
     console.error(summary);

@@ -1583,7 +1583,14 @@ test("short pool warnings: partial, empty, full with skips, and nothing to say",
   // A small pool with nothing skipped, extras off, and a cache that never refreshed say nothing.
   assert.deepEqual(lines({ ...cache, health: {} }, 8), []);
   assert.deepEqual(lines(cache, 0), []);
-  assert.deepEqual(lines({ ...cache, checkedAt: 0 }, 2), []);
+  assert.deepEqual(lines({ ...cache, checkedAt: 0, candidates: [], health: {} }, 2), []);
+  // One failed source keeps checkedAt at 0; the stored candidates still count.
+  assert.match(lines({ ...cache, checkedAt: 0 }, 2)[0], /WARNING: only 1 of 2/);
+  // Gone models shrink the pool without any timeout skip.
+  const goneOnly = lines({ ...cache, health: { "nim:vc/gone": { goneAt: T0 } } }, 8);
+  assert.deepEqual(goneOnly, ["[consult] WARNING: only 2 of 8 extra models are available; 1 gone (404/410 or unavailable)."]);
+  // A refresh cannot lift a skip, so the empty-pool line does not suggest it then.
+  assert.doesNotMatch(empty[0], /check-extra-models/);
 });
 
 test("peekExtraModels sends the warnings to warn()", () => {

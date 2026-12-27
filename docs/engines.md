@@ -235,8 +235,8 @@ same-family models may still be queued because not every queued model answers.
   - a successful **consult** answer clears `timeoutAt` (a refresh probe success does not clear `timeoutAt`; it still expires after 7 days);
   - HTTP 404, 410, or "model unavailable" on a run, or any HTTP 4xx except 429 on a refresh probe, sets `goneAt` (skipped until the next successful refresh);
   - other errors (5xx, network errors, and run-time auth errors) leave health unchanged.
-- A default-order run warns on stderr when skips leave fewer than `CONSULT_EXTRA_MODELS` extras, or when no extra is
-  available. The same lines follow the summary (`data.warnings` in `--json`), and `--check-extra-models` prints them.
+- A default-order run warns on stderr when skipped or gone models leave fewer than `CONSULT_EXTRA_MODELS` extras, or
+  when no extra is available. The same lines follow the summary (`data.warnings` in `--json`), and `--check-extra-models` prints them.
 - `CONSULT_EXTRA_TIMEOUT` (default `180` s) applies to extra `nim:<id>` and `opencode:<name>` members only; normal `nim` and
   `openrouter` entries keep their own timeouts and `reserveBlocked` behaviour.
 - `node consult-cli.js --check-extra-models` forces a refresh now and prints picked models with their scores, one per line.
