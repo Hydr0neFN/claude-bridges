@@ -37,6 +37,8 @@ import {
   pickExtraModels,
   extraModelsLimit,
   extraTimeoutSec,
+  extraCachePath,
+  extraWarningLines,
   recordExtraHealth,
   flushExtraHealth,
   sameFamilyGroups,
@@ -134,6 +136,14 @@ async function cliEntry() {
       if (cache?.error) console.log(`[consult] extra models: check failed: ${cache.error}`);
       if (!picks.length) console.log("[consult] extra models: none picked");
       else for (const p of picks) console.log(`${p.spec} ${p.score ?? "unscored"}`);
+      const warnings = extraWarningLines({
+        cache,
+        picks,
+        limit: extraModelsLimit(),
+        excluded: buildPanelModelSet(args, process.env, []),
+        file: extraCachePath(),
+      });
+      for (const line of warnings) console.log(line);
     }
     process.exit(skipped === null && cache?.error ? 1 : 0);
   } else if (args.locks || args.unlock) {
@@ -208,12 +218,18 @@ async function main(args) {
   }
   // Only default-order runs append cached extra models (and trigger a detached refresh when stale).
   const extraSet = new Set();
+  // Printed before the run, and again with the summary when the pool is short.
+  const extraNotes = [];
   const excludedModels = buildPanelModelSet(args, process.env, order);
   const serialActive = cliSerialEnabled();
   if (isDefaultOrder && !args.debate && !args.round2) {
     const extras = peekExtraModels({
       excluded: excludedModels,
       maxOpenCode: serialActive ? 1 : Infinity,
+      warn: (line) => {
+        extraNotes.push(line);
+        console.error(line);
+      },
     });
     for (const { spec } of extras) {
       if (!order.includes(spec)) {
@@ -371,15 +387,17 @@ ${tally}`);
       ? `[consult] mode: first | engine: ${r.engine}${trail.length ? ` | failover: ${trail.join("; ")}` : ""}${note ? ` | note: ${note}` : ""}`
       : `consult: all engines failed.\n${trail.map((t) => `- ${t}`).join("\n")}`;
     status.end(summary);
+    const shortPool = extraNotes.some((line) => line.startsWith("[consult] WARNING"));
     if (args.json) {
       const env = runEnvelope({ mode: "first", results: ran, trail });
+      if (extraNotes.length) env.data.warnings = extraNotes;
       if (!env.ok) console.error(summary);
       console.log(JSON.stringify(env));
       return finish(env.ok ? 0 : 1);
     }
     if (r) {
       console.log(r.body);
-      console.log(`\n---\n${summary}`);
+      console.log(`\n---\n${[summary, ...(shortPool ? extraNotes : [])].join("\n")}`);
       return finish(0);
     }
     console.error(summary);
@@ -395,6 +413,7 @@ ${tally}`);
     json: args.json,
     scoreWanted: shouldScorePanel({ mode, noScore: args.noScore }),
     models: panelModels(args),
+    notes: extraNotes,
   }, {
     endStatus: (msg) => status.end(msg),
     onExtraSettle: (name, r) => (extraSet.has(name) ? recordExtraHealth(name, r) : undefined),
@@ -471,6 +490,7 @@ export async function executeModeAll(
     json = false,
     scoreWanted = true,
     models = {},
+    notes = [],
   },
   deps = {},
 ) {
@@ -503,7 +523,8 @@ export async function executeModeAll(
   });
   const summary = summaryLine(results);
   const failMsg = summary ? null : `consult: all engines failed.\n${results.map((r) => `- ${r.engine}: ${r.reason}`).join("\n")}`;
-  const familyLines = summary ? sameFamilyLines(results, models) : [];
+  const shortPool = notes.some((line) => line.startsWith("[consult] WARNING"));
+  const familyLines = summary ? [...sameFamilyLines(results, models), ...(shortPool ? notes : [])] : [];
   const doneText = familyLines.length ? `${summary}\n${familyLines.join("\n")}` : (summary || failMsg);
   endStatus(summary || failMsg);
   const answers = summary && scoreWanted ? results.filter((r) => r.ok).map((r) => ({ engine: r.engine, text: r.body ?? "" })) : null;
@@ -520,6 +541,7 @@ export async function executeModeAll(
   }
   if (json) {
     const env = runEnvelope({ mode: "all", results, outDir: outDir || undefined, models });
+    if (notes.length) env.data.warnings = notes;
     if (score) {
       const { table: _table, ...scoreData } = score;
       env.data.score = scoreData;
