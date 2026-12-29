@@ -18,7 +18,7 @@ const TIMEOUT_SEC = positiveInt(process.env.CONSULT_TIMEOUT, 300); // per engine
 const MAX_OUTPUT_CHARS = positiveInt(process.env.CONSULT_MAX_OUTPUT_CHARS, 50000);
 const PER_ENGINE_CHARS = positiveInt(process.env.CONSULT_PER_ENGINE_CHARS, 20000);
 
-const NIM_OPTS = () => ({ nimModel: process.env.NIM_MODEL, openrouterModel: process.env.OPENROUTER_MODEL, dsapiModel: process.env.DSAPI_MODEL, azureModel: process.env.AZURE_OPENAI_MODEL, vertexModel: process.env.VERTEX_MODEL, kaggleModel: process.env.KAGGLE_PANEL_MODEL }); // what bare model engines resolve to
+const NIM_OPTS = () => ({ nimModel: process.env.NIM_MODEL, openrouterModel: process.env.OPENROUTER_MODEL, dsapiModel: process.env.DSAPI_MODEL, azureModel: process.env.AZURE_OPENAI_MODEL, databricksModel: process.env.DATABRICKS_MODEL, vertexModel: process.env.VERTEX_MODEL, kaggleModel: process.env.KAGGLE_PANEL_MODEL }); // what bare model engines resolve to
 
 function defaultOrder() {
   const raw = parseOrder(process.env.CONSULT_ORDER, undefined, NIM_OPTS());
@@ -72,7 +72,7 @@ startServer("consult-bridge", "0.1.0", (server) => {
           .array(z.string())
           .optional()
           .describe(
-            "Engine set (mode 'all') or chain order (mode 'first'). Entries are an engine (copilot, codex, agy, nim, deepseek, openrouter, opencode, dsapi, gemini, azure, vertex, kaggle) or engine:model (e.g. nim:nvidia/nemotron-3-ultra-550b-a55b; a model only on copilot, codex, nim, deepseek, openrouter, opencode, dsapi, gemini, azure, vertex, kaggle). Defaults to copilot,codex,deepseek,nim,openrouter,opencode,azure,gemini (or CONSULT_ORDER env); deepseek needs the local deeperseeker proxy and falls back to the official DeepSeek API (flash) when it is down. dsapi, vertex (paid) and kaggle are not in this server's default set and only run when listed; openrouter (free models) is in the default set; nim (NVIDIA NIM, free tier, slow models: up to 600 s, falls back through a 5-model chain unless a nim:<model> is named) is in the default set; dsapi is the official DeepSeek API limited to flash models, pay-per-token; openrouter (rate-limited, falls back through a 5-model chain unless an openrouter:<model> is named) sees only the prompt text like nim and deepseek; gemini (Google AI Studio key, opt-in, prompt-only, also the automatic fallback of agy when a key exists) falls back through a 4-model chain unless a gemini:<model> is named; vertex (Google Cloud Vertex AI OpenAI-compatible endpoint, service-account key, prompt-only, one model per call) defaults to google/gemini-helium; kaggle (Kaggle Benchmarks CLI, defaults to grok-4.7; each prompt is stored as a private task in the user's Kaggle account). Invalid entries are ignored and reported. Pass a single entry to force one engine.",
+            "Engine set (mode 'all') or chain order (mode 'first'). Entries are an engine (copilot, codex, agy, nim, deepseek, openrouter, opencode, dsapi, gemini, azure, databricks, vertex, kaggle) or engine:model (e.g. nim:nvidia/nemotron-3-ultra-550b-a55b; a model only on copilot, codex, nim, deepseek, openrouter, opencode, dsapi, gemini, azure, databricks, vertex, kaggle). Defaults to copilot,codex,deepseek,nim,openrouter,opencode,azure,gemini (or CONSULT_ORDER env); deepseek needs the local deeperseeker proxy and falls back to the official DeepSeek API (flash) when it is down. dsapi, databricks (trial credits, walks 5-model Unity AI Gateway chain), vertex (paid) and kaggle are not in this server's default set and only run when listed; openrouter (free models) is in the default set; nim (NVIDIA NIM, free tier, slow models: up to 600 s, falls back through a 5-model chain unless a nim:<model> is named) is in the default set; dsapi is the official DeepSeek API limited to flash models, pay-per-token; openrouter (rate-limited, falls back through a 5-model chain unless an openrouter:<model> is named) sees only the prompt text like nim and deepseek; gemini (Google AI Studio key, opt-in, prompt-only, also the automatic fallback of agy when a key exists) falls back through a 4-model chain unless a gemini:<model> is named; vertex (Google Cloud Vertex AI OpenAI-compatible endpoint, service-account key, prompt-only, one model per call) defaults to google/gemini-helium; kaggle (Kaggle Benchmarks CLI, defaults to grok-4.7; each prompt is stored as a private task in the user's Kaggle account). Invalid entries are ignored and reported. Pass a single entry to force one engine.",
           ),
       },
     },
@@ -84,7 +84,7 @@ startServer("consult-bridge", "0.1.0", (server) => {
         ? parseOrderDetailed(given.join(","), undefined, NIM_OPTS())
         : { order: defaultOrder(), dropped: [] };
       if (!order.length) {
-        return errText(`consult: no valid engine in order (invalid: ${dropped.join(", ")}). Use engine or engine:model; a model only on copilot, codex, nim, deepseek, openrouter, opencode, dsapi, gemini, azure, vertex, kaggle.`);
+        return errText(`consult: no valid engine in order (invalid: ${dropped.join(", ")}). Use engine or engine:model; a model only on copilot, codex, nim, deepseek, openrouter, opencode, dsapi, gemini, azure, databricks, vertex, kaggle.`);
       }
       const run = (name) => runSpec(name, { prompt: args.prompt, cwd, timeoutSec: TIMEOUT_SEC });
       updates.pending.then((r) => { updates.items = r.items; });

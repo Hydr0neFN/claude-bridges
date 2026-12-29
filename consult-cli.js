@@ -4,9 +4,9 @@
 // context floor and can be left dangling by tool-search deferral; as a CLI it
 // costs nothing until called. Shares lib/engines.js with the MCP version.
 //
-// Engines: copilot, codex, deepseek, agy, gemapp (macOS), nim, openrouter, opencode, dsapi, gemini, azure, vertex, kaggle
+// Engines: copilot, codex, deepseek, agy, gemapp (macOS), nim, openrouter, opencode, dsapi, gemini, azure, databricks, vertex, kaggle
 // Usage: consult "<prompt>" | --prompt-file <path|-> [--mode all|first] [--order copilot,codex] [--cwd <dir>] [--out-dir <dir>] [--no-score] [--score]
-//        [--copilot-model M] [--copilot-effort E] [--codex-model M] [--codex-effort E] [--nim-model M] [--openrouter-model M] [--dsapi-model M] [--gemini-model M] [--azure-model M] [--opencode-model M] [--vertex-model M] [--kaggle-model M]
+//        [--copilot-model M] [--copilot-effort E] [--codex-model M] [--codex-effort E] [--nim-model M] [--openrouter-model M] [--dsapi-model M] [--gemini-model M] [--azure-model M] [--databricks-model M] [--opencode-model M] [--vertex-model M] [--kaggle-model M]
 //        Panel scoring is default for --mode all (--no-score disables; --score is a no-op alias); with --out-dir, stdout prints a compact score summary and full answers are in --out-dir files.
 //        --order entries are `engine` or `engine:model`, e.g. nim:moonshotai/kimi-k3,codex (model wins over the flags)
 //        consult --debate <spec.json> --out-dir <dir>   (structured debate, up to 3 rounds; writes <dir>/digest.md, prints its path + a TALLY line)
@@ -48,7 +48,7 @@ import { createRunStatus, pruneRuns, runStatusDir, trackRun } from "./lib/run-st
 const TIMEOUT_SEC = Number(process.env.CONSULT_TIMEOUT) || 300;
 
 const USAGE =
-  'usage: consult "<prompt>" | --prompt-file <path|-> [--mode all|first] [--order copilot,codex] [--cwd <dir>] [--out-dir <dir>] [--topic "<short title>"] [--no-score] [--score] [--nim-model M] [--openrouter-model M] [--dsapi-model M] [--gemini-model M] [--azure-model M] [--vertex-model M] [--kaggle-model M] | --debate <spec.json> --out-dir <dir> | --check-updates | --update | --check-nim-models | --check-extra-models | --refresh-extra-models | --locks | --unlock <engine>\n' +
+  'usage: consult "<prompt>" | --prompt-file <path|-> [--mode all|first] [--order copilot,codex] [--cwd <dir>] [--out-dir <dir>] [--topic "<short title>"] [--no-score] [--score] [--nim-model M] [--openrouter-model M] [--dsapi-model M] [--gemini-model M] [--azure-model M] [--databricks-model M] [--vertex-model M] [--kaggle-model M] | --debate <spec.json> --out-dir <dir> | --check-updates | --update | --check-nim-models | --check-extra-models | --refresh-extra-models | --locks | --unlock <engine>\n' +
   '       scoring is default for --mode all (--no-score to disable; --score is a no-op alias); with --out-dir, stdout is compact and full answers are in --out-dir files\n' +
   '       kaggle: each prompt is stored as a private task in your Kaggle account; it stops when the daily or monthly quota is used up';
 
@@ -192,7 +192,7 @@ async function main(args) {
   // A retired engine is a hard usage error, not a silent drop (parseOrderDetailed still drops unknown entries).
   const retiredEntry = retiredInOrder(rawOrder);
   if (retiredEntry) {
-    const msg = `consult: engine ${retiredEntry} was removed (unknown engine); use copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,gemini,azure,vertex,kaggle`;
+    const msg = `consult: engine ${retiredEntry} was removed (unknown engine); use copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,gemini,azure,databricks,vertex,kaggle`;
     jsonFail("USAGE", msg);
     console.error(msg);
     process.exit(2);
@@ -203,13 +203,14 @@ async function main(args) {
     dsapiModel: args.dsapiModel || process.env.DSAPI_MODEL,
     geminiModel: args.geminiModel || process.env.GEMINI_MODEL,
     azureModel: args.azureModel || process.env.AZURE_OPENAI_MODEL,
+    databricksModel: args.databricksModel || process.env.DATABRICKS_MODEL,
     opencodeModel: args.opencodeModel,
     vertexModel: args.vertexModel || process.env.VERTEX_MODEL,
     kaggleModel: args.kaggleModel || process.env.KAGGLE_PANEL_MODEL,
   });
   if (dropped.length) console.error(`consult: ignoring invalid order entries: ${dropped.join(", ")}`);
   if (!order.length) {
-    console.error("consult: no valid engine in the order (use engine or engine:model; a model only on copilot, codex, nim, deepseek, openrouter, opencode, dsapi, gemini, azure, vertex, kaggle)");
+    console.error("consult: no valid engine in the order (use engine or engine:model; a model only on copilot, codex, nim, deepseek, openrouter, opencode, dsapi, gemini, azure, databricks, vertex, kaggle)");
     jsonFail("USAGE", "no valid engine in the order");
     process.exit(2);
   }
@@ -248,6 +249,7 @@ async function main(args) {
     dsapi: { model: args.dsapiModel },
     gemini: { model: args.geminiModel },
     azure: { model: args.azureModel },
+    databricks: { model: args.databricksModel },
     vertex: { model: args.vertexModel },
     kaggle: { model: args.kaggleModel },
     opencode: { model: args.opencodeModel, panel: { order, get ran() { return nonExtraRan; }, extras: extraSet } },
