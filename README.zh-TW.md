@@ -7,7 +7,7 @@
 ```mermaid
 flowchart TD
     P["你的 prompt：用 consult-cli.js<br/>或 MCP 的 consult 工具送出"] --> A["CLI agent<br/>copilot、codex、agy、opencode"]
-    P --> H["託管 API，只收到 prompt 文字<br/>deepseek、nim、openrouter、<br/>azure、gemini"]
+    P --> H["託管 API，只收到 prompt 文字<br/>deepseek、nim、openrouter、<br/>gemini"]
     A --> R["每個引擎一段，標上名稱；<br/>失敗的附上原因"]
     H --> R
     R -. "答案互相衝突" .-> S["--round2：匿名互看，<br/>再表態一次"]
@@ -34,13 +34,13 @@ npm test
 | `codex` | OpenAI Codex CLI | 你的目錄，唯讀沙盒。 |
 | `agy` | Antigravity CLI（Gemini） | 你的目錄，而且帶 `--dangerously-skip-permissions`。請直接當成它會改檔。 |
 | `opencode` | OpenCode Zen 免費模型 | 空的暫存目錄，唯讀 agent。供應商可能記錄免費模型的內容，不要送機密。 |
-| `deepseek`、`nim`、`openrouter`、`azure`、`gemini` | HTTP 呼叫 | 只有 prompt 文字，所以脈絡要寫齊。 |
+| `deepseek`、`nim`、`openrouter`、`gemini` | HTTP 呼叫 | 只有 prompt 文字，所以脈絡要寫齊。 |
 
 `dsapi`、`vertex`、`grok` 在 CLI 要用 `--order` 指定才會跑；`grok` 沒有測試涵蓋。`kaggle`（Kaggle Benchmarks）會把每個 prompt 存成你 Kaggle 帳號裡的私人 task，免費額度用完就自動略過。`deepseek` 的本機 proxy 掛掉時改走 `dsapi`，`agy` 失敗時改走 `gemini`。
 
 兩邊的預設名單不一樣，用之前看一下：
 
-- CLI：`copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle`
+- CLI：`copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,gemini,databricks,kaggle`
 - MCP 伺服器：同一份清單，但沒有 `agy` 和 `kaggle`。要改就設 `CONSULT_ORDER`。
 
 CLI 用預設順序執行時（沒給 `--order`，也沒設 `CONSULT_ORDER`），`consult-cli` 會再加上免費 LLM 成員（`nim:<id>` / `opencode:<name>`），最多 `CONSULT_EXTRA_MODELS` 個（預設 `8`，設 `0` 關閉）。名稱正規化後，只要跟小組裡原有的模型（預設值、備援鏈、環境變數與命令列覆寫）一樣就排除；額外成員之間重複的，只留一個。CLI 依序執行時，`opencode:` 額外成員最多挑 1 個。成員依 Artificial Analysis Intelligence Index 排序（分數是透過 OpenRouter 抓 artificialanalysis.ai 的資料；沒有分數的模型，只要更新時探測回 HTTP 200、也有回文字，一樣能入選；名稱看得出不是 LLM 的，探測前就排除）。排序時，小組裡還沒有的家族優先。每個額外成員的逾時時間由 `CONSULT_EXTRA_TIMEOUT` 控制（預設 `180` 秒）。每次執行會即時記錄健康狀態：模型連續 3 次逾時（含 HTTP 429）就停用 7 天；不到 3 次照常使用，實際 consult 只要成功一次，次數就歸零；執行時遇到 404、410 或模型不可用，或是更新探測回傳 429 以外的 4xx，該模型就先跳過，等下次更新成功再說；遇到 5xx 或網路錯誤則維持原狀。候選名單每 14 天在背景更新一次（同時最多 8 個探測；模型清單抓不到時沿用舊的候選名單，`checkedAt` 也不更新；`--check-extra-models`、`--refresh-extra-models`）。執行結束後，同一家族如果有 2 個以上成員成功回覆，整個家族只算一票，由這幾個成員平分，並印出 `[consult] same family, 1 vote shared: <label> (0.5), <label> (0.5)`（也會寫入 `--out-dir` 的 `_done` 檔與 `--json` 的 `data.same_family`）。

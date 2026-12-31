@@ -11,7 +11,7 @@ import { parseOrder, parseOrderDetailed } from "../lib/args.js";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = path.join(ROOT, "consult-cli.js");
-const DEFAULT = ["copilot", "codex", "deepseek", "nim", "openrouter", "opencode", "azure", "gemini"];
+const DEFAULT = ["copilot", "codex", "deepseek", "nim", "openrouter", "opencode", "gemini"];
 const OUTSIDE = Date.parse("2026-10-26T22:00:00Z");
 const MOCK_KEY = "TEST_MOCK_qwen_key_0123";
 
@@ -230,4 +230,30 @@ test("C1d.2 README.zh-TW.md has no qwen", () => {
 test("C1d.3 consult-bridge/index.js has no qwen", () => {
   const text = fs.readFileSync(path.join(ROOT, "consult-bridge", "index.js"), "utf8");
   assert.doesNotMatch(text, /qwen/i, "consult-bridge/index.js");
+});
+
+test("C1e.1 --order azure is rejected like any retired engine", async (t) => {
+  const tmp = tmpDir();
+  const server = await countingServer();
+  t.after(() => server.close());
+  const env = hermeticEnv(tmp, server.url);
+  const outDir = path.join(tmp, "out");
+
+  const r = await runCli(["--order", "copilot,azure", "--out-dir", outDir, "TEST_MOCK prompt"], env, tmp);
+  assert.notEqual(r.status, 0);
+  assert.notEqual(r.status, null);
+  assert.equal(r.stdout, "");
+  assert.match(r.stderr, /azure/);
+  assert.match(r.stderr, /removed|unknown/i);
+  assert.equal(server.hits.length, 0);
+  assert.equal(!fs.existsSync(outDir) || fs.readdirSync(outDir).length === 0, true);
+});
+
+test("C1e.2 azure is not an engine, model engine, lockable engine or default order entry", () => {
+  assert.equal(E.ENGINE_NAMES.includes("azure"), false);
+  assert.equal(Object.hasOwn(E.ENGINES, "azure"), false);
+  assert.equal(E.MODEL_ENGINES.includes("azure"), false);
+  assert.deepEqual(parseOrderDetailed("copilot,azure").order, ["copilot"]);
+  assert.equal(parseOrderDetailed(undefined).order.includes("azure"), false);
+  assert.equal(Object.hasOwn(E.panelModels({}, {}), "azure"), false);
 });

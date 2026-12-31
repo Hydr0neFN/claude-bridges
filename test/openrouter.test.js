@@ -389,7 +389,7 @@ test("parseOrder: openrouter:<default model> is the same entry as bare openroute
 });
 
 test("default order includes openrouter (after nim)", () => {
-  assert.deepEqual(parseOrder(undefined), ["copilot", "codex", "deepseek", "nim", "openrouter", "opencode", "azure", "gemini"]);
+  assert.deepEqual(parseOrder(undefined), ["copilot", "codex", "deepseek", "nim", "openrouter", "opencode", "gemini"]);
 });
 
 test("parseArgs: --openrouter-model", () => {

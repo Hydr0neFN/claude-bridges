@@ -7,7 +7,7 @@ One command puts the same question to a panel of other models and hands every an
 ```mermaid
 flowchart TD
     P["your prompt, sent with consult-cli.js<br/>or the consult MCP tool"] --> A["CLI agents<br/>copilot, codex, agy, opencode"]
-    P --> H["hosted APIs, prompt text only<br/>deepseek, nim, openrouter,<br/>azure, gemini"]
+    P --> H["hosted APIs, prompt text only<br/>deepseek, nim, openrouter,<br/>gemini"]
     A --> R["one labelled section per engine,<br/>failures listed with the reason"]
     H --> R
     R -. "answers conflict" .-> S["--round2: each engine<br/>reads the others, anonymised"]
@@ -34,13 +34,13 @@ The CLI costs nothing until you call it. The same panel also runs as an MCP serv
 | `codex` | OpenAI Codex CLI | Your directory, in a read-only sandbox. |
 | `agy` | Antigravity CLI (Gemini) | Your directory, with `--dangerously-skip-permissions`. Treat it as able to edit. |
 | `opencode` | OpenCode Zen free models | An empty temp directory, read-only agent. Free models may be logged by the provider, so send nothing private. |
-| `deepseek`, `nim`, `openrouter`, `azure`, `gemini` | HTTP calls | Only the prompt text. Make it self-contained. |
+| `deepseek`, `nim`, `openrouter`, `gemini` | HTTP calls | Only the prompt text. Make it self-contained. |
 
 `dsapi`, `vertex` and `grok` are opt-in from the CLI (`--order`); `grok` has no tests behind it. `kaggle` (Kaggle Benchmarks) stores each prompt as a private task in your Kaggle account and skips itself when the free quota is used up. When `deepseek`'s local proxy is down it falls back to `dsapi`, and a failed `agy` falls back to `gemini`.
 
 Two defaults differ, so check before you rely on them:
 
-- CLI: `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle`
+- CLI: `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,gemini,databricks,kaggle`
 - MCP server: the same list without `agy` and `kaggle`. Set `CONSULT_ORDER` to choose.
 
 On default-order CLI runs (no `--order` or `CONSULT_ORDER`), `consult-cli` also appends up to `CONSULT_EXTRA_MODELS` (default `8`, `0` disables) extra free LLM members (`nim:<id>` / `opencode:<name>`), excluding exact same-model matches (normalised name) with the panel (defaults, chains, and CLI/env overrides), capping `opencode:` extras at 1 when CLI engines run serially, and keeping picks unique by normalised name. Picks are ranked by the Artificial Analysis Intelligence Index (scores from artificialanalysis.ai via OpenRouter; unscored models qualify if their refresh probe returns HTTP 200 with non-empty text; non-LLM ids are excluded before probing), with new families ahead of same families, a per-member timeout of `CONSULT_EXTRA_TIMEOUT` (default `180` s), per-run health tracking (3 timeouts or HTTP 429 in a row skip the model for 7 days, fewer change nothing, and a successful consult answer clears the count; 404/410/unavailable on a run or 4xx except 429 on a refresh probe are skipped until the next successful refresh; 5xx/network errors stay unchanged), and background refresh probes capped at 8 in flight every 14 days (failed listings keep old candidates without advancing `checkedAt`; `--check-extra-models`, `--refresh-extra-models`). After a run, any family with 2+ successful answers prints `[consult] same family, 1 vote shared: <label> (0.5), <label> (0.5)` (also recorded in `--out-dir`'s `_done` file and `--json`'s `data.same_family`).

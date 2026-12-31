@@ -383,7 +383,7 @@ test("vertex: order parsing of two vertex entries, --vertex-model, panelModels, 
   // Default order has no vertex (it bills real money) and no agy; both remain valid engines
   const defOrder = parseOrderDetailed(undefined).order;
   assert.deepEqual(defOrder, [
-    "copilot", "codex", "deepseek", "nim", "openrouter", "opencode", "azure", "gemini",
+    "copilot", "codex", "deepseek", "nim", "openrouter", "opencode", "gemini",
   ]);
   assert.equal(defOrder.includes("agy"), false);
   assert.deepEqual(parseOrderDetailed("agy").order, ["agy"]);

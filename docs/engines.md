@@ -15,12 +15,11 @@ What the `consult` tool actually calls, and what each engine needs to work.
 | `opencode` | Official OpenCode CLI (`opencode`, logged in to OpenCode Zen) on its free models | Free; in the default order (after `openrouter`), with a 5-model fallback chain (`OPENCODE_CHAIN` overrides, `--opencode-model M` starts it at M). Runs in an empty temp dir with the read-only `plan` agent, prompt on stdin. **Free models may be logged or used by the provider: send non-private prompts only.** |
 | `dsapi` | Official DeepSeek API, flash models only (HTTP, not a CLI) | Pay-per-token (cheap); **opt-in (not in default order)**, but also the automatic fallback of `deepseek` |
 | `gemini` | Google Gemini API (OpenAI-compatible endpoint, HTTP, not a CLI) | AI Studio free-tier key (`GEMINI_API_KEY`, then `GEMINI_KEY_PATH`, then `~/.secrets/gemini-api-key` with `~/.gemini-api-key` as the fallback); prompt-only; in the default order, and also the automatic fallback of `agy` when `gemini` is not already listed; optional second key (`GEMINI_API_KEY_2`, then `GEMINI_KEY2_PATH`, then `~/.secrets/gemini-api-key-2`), tried on the same model when the first key gets 401/403/429 |
-| `azure` | Azure OpenAI chat completions (HTTP, not a CLI) | Azure subscription key (`AZURE_OPENAI_KEY` or `~/.secrets/azure-openai-key`, with `~/.azure-openai-key` as the fallback) plus endpoint (`AZURE_OPENAI_ENDPOINT` or `~/.azure-openai-endpoint`); `AZURE_REASONING_EFFORT` defaults to `high` (`none` omits it); in the default order (after `opencode`); one model, no chain; prompt-only |
 | `vertex` | Google Cloud Vertex AI OpenAI-compatible endpoint, location `global` (HTTP, not a CLI) | GCP service-account key file `~/.secrets/gcp-vertex-key.json` (fallback: `~/.gcp-vertex-key.json`; override: `VERTEX_KEY_FILE`; project via `VERTEX_PROJECT` or `project_id` in key file); model `<publisher>/<model>`, default `google/gemini-helium`; opt-in, in no default order, because it bills real money (removed from the `consult-cli` default on 2026-11-29 and from the MCP default on 2026-12-22); one model per call, no chain; prompt-only |
 | `kaggle` | Kaggle Benchmarks through the official `kaggle` CLI (run with `uvx`) | Kaggle account login; default model `grok-4.7`, `kaggle:<model>` names another; each prompt is stored as a private task in your account; skipped when less than $0.05 of the free daily or monthly quota is left; one question takes about 2 minutes; prompt-only |
 
-Two default orders exist. `consult-cli` uses `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle`; the MCP `consult-bridge` uses
-`copilot,codex,deepseek,nim,openrouter,opencode,azure,gemini` (`lib/args.js`).
+Two default orders exist. `consult-cli` uses `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,gemini,databricks,kaggle`; the MCP `consult-bridge` uses
+`copilot,codex,deepseek,nim,openrouter,opencode,gemini` (`lib/args.js`).
 `CONSULT_ORDER` overrides both.
 
 `agy`'s Google AI Plus quota is small, so call it about once per review.
@@ -31,7 +30,7 @@ Its primary model is `AGY_CONSULT_MODEL` (default `gemini-helium-xhigh`) with `A
 if that has no key either, and the other engines still answer. `nim` is in the default order too; it walks a fallback chain, see below.
 `openrouter` is in the default order too (since 2026-10-27). Its default model (`meta/muse-ember-1.1:free`) is a different family from `nim`'s, so the two count as separate voices. Drop it with an explicit `--order` (e.g. `--order copilot,codex,deepseek`).
 `dsapi` is opt-in as well (`--order copilot,codex,deepseek,dsapi`), and `deepseek` falls back to it on its own (see below).
-Unlike the CLI engines, `deepseek`, `nim`, `openrouter`, `dsapi`, `azure`, `gemini`, `vertex` and `kaggle` get no cwd, shell or file access — they only ever see the prompt text, so give them self-contained prompts.
+Unlike the CLI engines, `deepseek`, `nim`, `openrouter`, `dsapi`, `gemini`, `vertex` and `kaggle` get no cwd, shell or file access — they only ever see the prompt text, so give them self-contained prompts.
 
 ## `openrouter` (OpenRouter free models)
 
@@ -104,7 +103,7 @@ Set up the key once: put it in `~/.secrets/nvidia-nim-key` (fallback: `~/.nvidia
 Windows rely on your user-profile ACL) or export `NIM_API_KEY`. The environment variable wins.
 
 Order entries may be `engine` or `engine:model` (split on the first `:`, so model ids with `/` work).
-A model is accepted on `copilot`, `codex`, `nim`, `deepseek`, `openrouter`, `dsapi`, `gemini`, `azure`, `opencode`, `vertex` and `kaggle`; `agy:x` and unknown engines are dropped.
+A model is accepted on `copilot`, `codex`, `nim`, `deepseek`, `openrouter`, `dsapi`, `gemini`, `opencode`, `vertex` and `kaggle`; `agy:x` and unknown engines are dropped.
 (`copilot:<model>` is accepted syntactically, but auto-only Copilot plans reject `--model`; the engine then retries once on auto
 and labels the result `copilot (auto; <model> unavailable on this plan)`.) `nim:<default model>` is the same entry as bare `nim`
 and is deduplicated.
@@ -127,7 +126,7 @@ that model, with the whole timeout and no chain, so single-model evaluations sta
 (`NIM_ATTEMPT_TIMEOUT_SEC`), and the whole chain stays within `NIM_TIMEOUT` (default and maximum 600 s; 4 x 120 s = 480 s fits under the cap); a later step with less than
 15 s left is skipped (the first step always runs). The chain was picked from an eval on 2026-10-27 (code-review prompt with planted bugs): ultra answered in 27-79 s,
 minimax-m3.1-flash in 93 s, super-vl in 57 s, all finding the bugs; glm-5.3 (396 s), glm-5.3-flash (319 s in that run, 10-15 s in later ones; it now closes the 4-model chain) and step-5-preview (228 s, 35-87 s later) were too
-slow or too erratic for the first steps (`openai/gpt-oss-20b` was removed so OpenAI stays exclusive to `azure`), deepseek-v4.1-flash answered 504, kimi-k3 410 (end of life), kimi-k2.6 404, and nemotron-3.5-bolt-e4b answered weakly. Latency varies a lot run
+slow or too erratic for the first steps (`openai/gpt-oss-20b` was removed so OpenAI stays with `codex`), deepseek-v4.1-flash answered 504, kimi-k3 410 (end of life), kimi-k2.6 404, and nemotron-3.5-bolt-e4b answered weakly. Latency varies a lot run
 to run (the free queue is shared), which is why the chain mixes vendors.
 If a model returns only reasoning and no final answer, the section starts with `[reasoning only: ...]`;
 a `[truncated: hit max_tokens]` line marks cut-off answers (raise `NIM_MAX_TOKENS`); a truncated answer still counts as an answer.
@@ -222,7 +221,7 @@ same-family models may still be queued because not every queued model answers.
 - After a run, `consult-cli` prints one line per family with 2 or more **successful** answers.
   The family has **one vote** and its answering members share it (all agree = 1 vote; a split divides it):
   `[consult] same family, 1 vote shared: <label> (0.5), <label> (0.5)` (also written to `--out-dir`'s `_done` file, compact scored output, and
-  `data.same_family` in `--json` when present). Canonical families: `codex`/`azure` = `openai`,
+  `data.same_family` in `--json` when present). Canonical families: `codex` = `openai`,
   `agy`/`gemapp`/`gemini`/`vertex` = `google`, `deepseek`/`dsapi` = `deepseek`, `grok` = `xai`,
   `nim`/`openrouter`/`opencode` from the model id (`stepfun-ai` = `stepfun`, `x-ai` = `xai`, `meta-llama` = `meta`,
   `mistral` = `mistralai`, `ling` = `inclusionai`, `hy` = `tencent`),

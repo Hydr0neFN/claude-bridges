@@ -32,7 +32,7 @@ node consult-cli.js --update          # brew upgrade --cask <過期的 CLI>；gi
 
 ## 配額鎖
 
-`copilot`、`codex`、`agy`、`azure` 或 `opencode` 因可辨識的用量／配額上限而失敗時，`consult-cli` 會在 `~/.claude/state/consult-locks.json`（環境變數 `CONSULT_LOCKS_FILE`；不進 git）寫下一把鎖，並在 `until` 之前跳過該引擎：`{engine: {until, reason, at}}`。摘要會顯示 `skipped: <engine>: locked until <local time> (<reason>)`，`--mode first` 也會跳過它。有提供重置時間時，`until` 就用引擎自己的時間（Codex：「try again at Nov 16th, 2026 10:54 PM」，視為本地時間）；HTTP 429 用 `Retry-After`；每月額度用完則用下個月 1 號的 00:00 UTC；其他可辨識的上限訊息則加 24 小時。單純的 429 或任何不認得的錯誤不會上鎖。鎖會自己到期；`--unlock <engine|all>` 可以提早解除；`--ignore-locks` 會照跑被鎖的引擎、不寫新鎖（就算用 `--order X` 指名只跑一個引擎，沒加這個旗標還是會遵守鎖）。實作：`lib/locks.js`，測試 `test/locks.test.js`。
+`copilot`、`codex`、`agy` 或 `opencode` 因可辨識的用量／配額上限而失敗時，`consult-cli` 會在 `~/.claude/state/consult-locks.json`（環境變數 `CONSULT_LOCKS_FILE`；不進 git）寫下一把鎖，並在 `until` 之前跳過該引擎：`{engine: {until, reason, at}}`。摘要會顯示 `skipped: <engine>: locked until <local time> (<reason>)`，`--mode first` 也會跳過它。有提供重置時間時，`until` 就用引擎自己的時間（Codex：「try again at Nov 16th, 2026 10:54 PM」，視為本地時間）；HTTP 429 用 `Retry-After`；每月額度用完則用下個月 1 號的 00:00 UTC；其他可辨識的上限訊息則加 24 小時。單純的 429 或任何不認得的錯誤不會上鎖。鎖會自己到期；`--unlock <engine|all>` 可以提早解除；`--ignore-locks` 會照跑被鎖的引擎、不寫新鎖（就算用 `--order X` 指名只跑一個引擎，沒加這個旗標還是會遵守鎖）。實作：`lib/locks.js`，測試 `test/locks.test.js`。
 
 ## 辯論模式
 
