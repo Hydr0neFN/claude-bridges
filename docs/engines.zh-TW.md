@@ -15,12 +15,11 @@
 | `opencode` | 官方 OpenCode CLI（`opencode`，已登入 OpenCode Zen），使用其免費模型 | Free；列入預設順序（在 `openrouter` 之後），帶有 5 個模型的備援鏈（`OPENCODE_CHAIN` 可覆寫，`--opencode-model M` 從 M 開始）。在空的暫存目錄以唯讀的 `plan` agent 執行，prompt 走 stdin。**供應商可能會記錄或使用免費模型的內容：只送非機密的 prompt。** |
 | `dsapi` | DeepSeek 官方 API，僅限 flash 模型（HTTP，非 CLI） | 按量計費（便宜）；**選用（不在預設順序中）**，但同時是 `deepseek` 的自動備援 |
 | `gemini` | Google Gemini API（OpenAI 相容端點，HTTP，非 CLI） | Google AI Studio 免費方案金鑰（依序找 `GEMINI_API_KEY`、`GEMINI_KEY_PATH`、`~/.secrets/gemini-api-key`，找不到再用 `~/.gemini-api-key`）；也可以另外放第二把金鑰（依序找 `GEMINI_API_KEY_2`、`GEMINI_KEY2_PATH`、`~/.secrets/gemini-api-key-2`），第一把回 401/403/429 時，改用第二把重試同一個模型；僅傳 prompt；列入預設順序；順序裡沒有 `gemini` 時，它是 `agy` 的自動備援 |
-| `azure` | Azure OpenAI 聊天補全（HTTP，非 CLI） | Azure 訂閱金鑰（`AZURE_OPENAI_KEY` 或 `~/.secrets/azure-openai-key`，備援為 `~/.azure-openai-key`）加端點（`AZURE_OPENAI_ENDPOINT` 或 `~/.azure-openai-endpoint`）；`AZURE_REASONING_EFFORT` 預設為 `high`（`none` 則省略）；列入預設順序（在 `opencode` 之後）；單一模型、無備援鏈；僅傳 prompt |
 | `vertex` | Google Cloud Vertex AI OpenAI 相容端點，location `global`（HTTP，非 CLI） | GCP 服務帳號金鑰檔 `~/.secrets/gcp-vertex-key.json`（備援為 `~/.gcp-vertex-key.json`；可用 `VERTEX_KEY_FILE` 覆寫；專案由 `VERTEX_PROJECT` 或金鑰檔中的 `project_id` 取得）；模型格式 `<publisher>/<model>`，預設 `google/gemini-helium`；會實際扣款，所以不在任何預設順序裡，要用就自己指定（2026-11-29 從 `consult-cli` 的預設移除，2026-12-22 從 MCP 的預設移除）；每次呼叫單一模型、無備援鏈；僅傳 prompt |
 | `kaggle` | Kaggle Benchmarks，透過官方 `kaggle` CLI（用 `uvx` 執行） | Kaggle 帳號登入；預設模型 `grok-4.7`，`kaggle:<model>` 可指定其他模型；每個 prompt 會存成你帳號裡的私人 task；每日或每月免費額度剩不到 $0.05 就略過；一題約 2 分鐘；只看得到 prompt 文字 |
 
-預設順序有兩套。`consult-cli` 是 `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle`；MCP 的 `consult-bridge` 是
-`copilot,codex,deepseek,nim,openrouter,opencode,azure,gemini`（`lib/args.js`）。
+預設順序有兩套。`consult-cli` 是 `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,gemini,databricks,kaggle`；MCP 的 `consult-bridge` 是
+`copilot,codex,deepseek,nim,openrouter,opencode,gemini`（`lib/args.js`）。
 `CONSULT_ORDER` 兩邊都能覆寫。
 
 `agy` 的 Google AI Plus 配額很少，建議每次審查只呼叫一次。
@@ -29,7 +28,7 @@
 `deepseek` 在兩套預設順序裡都排第三。它需要 `deeperseeker` proxy
 在 `127.0.0.1:4000` 運作；若 proxy 未啟動或沒有金鑰，會自動改走官方 API（`dsapi`，僅限 flash，標示 `deepseek->dsapi`，見下），若連金鑰也沒有，就只有它失敗，其他引擎照常回答。
 `nim` 也已列入預設順序，並帶有 4 個模型的備援鏈（`nvidia/nemotron-3-ultra-550b-a55b` -> `minimaxai/minimax-m3.1-flash` -> `nvidia/nemotron-3.5-super-vl-120b-a12b` -> `z-ai/glm-5.3-flash`，可用 `NIM_CHAIN` 覆寫；每步最多 120 秒，整條鏈受 `NIM_TIMEOUT` 限制，上限 600 秒）；明確寫 `nim:<其他模型>` 時只跑該模型、不走備援鏈。`openrouter` 自 2026-10-27 起同樣列入預設順序，預設模型 `meta/muse-ember-1.1:free` 與 `nim` 不同家族（兩條備援鏈的模型家族完全不重疊，由測試保證），兩者算作獨立的聲音；要排除它請明確指定 `--order`（例如 `--order copilot,codex,deepseek`）。`dsapi` 一樣要自己指定才會跑（`--order copilot,codex,deepseek,dsapi`），且 `deepseek` 會自動備援到它（見下）。
-與其他 CLI 引擎不同，`deepseek`、`nim`、`openrouter`、`dsapi`、`azure`、`gemini`、`vertex` 與 `kaggle` 沒有 cwd、shell 或檔案存取權限 ——
+與其他 CLI 引擎不同，`deepseek`、`nim`、`openrouter`、`dsapi`、`gemini`、`vertex` 與 `kaggle` 沒有 cwd、shell 或檔案存取權限 ——
 只看得到 prompt 文字本身，因此送給它們的 prompt 必須自帶完整脈絡。
 
 ## `openrouter`（OpenRouter 免費模型）
@@ -98,7 +97,7 @@ proxy 正常回答時完全不變；proxy 回 4xx 或指定了 `deepseek:<model>
 Windows 則依賴使用者設定檔的 ACL），或設定環境變數 `NIM_API_KEY`（環境變數優先）。
 
 順序中的項目可寫成 `engine` 或 `engine:model`（只以第一個 `:` 切分，因此含 `/` 的模型 ID 可正常使用）。
-`copilot`、`codex`、`nim`、`deepseek`、`openrouter`、`dsapi`、`gemini`、`azure`、`opencode`、`vertex`、`kaggle` 支援指定模型；`agy:x` 與未知引擎會被忽略。
+`copilot`、`codex`、`nim`、`deepseek`、`openrouter`、`dsapi`、`gemini`、`opencode`、`vertex`、`kaggle` 支援指定模型；`agy:x` 與未知引擎會被忽略。
 （`copilot:<model>` 在語法上可接受，但僅支援自動選模型的 Copilot 方案會拒絕 `--model`；此時引擎會改用自動模式重試一次，
 並將結果標示為 `copilot (auto; <model> unavailable on this plan)`。）`nim:<預設模型>` 與單獨的 `nim` 視為同一項目，會去除重複。
 如此一次諮詢即可同時詢問多個 NIM 模型，結果會標示為 `nim:<model>`：
@@ -119,7 +118,7 @@ node consult-cli.js --order nim:moonshotai/kimi-k3,nim:z-ai/glm-5.3,codex "promp
 （`NIM_ATTEMPT_TIMEOUT_SEC`），整條鏈受 `NIM_TIMEOUT` 限制（預設與上限都是 600 秒；4 x 120 秒 = 480 秒，不超過上限）；剩餘不足 15 秒的後續步驟會被略過（第一步一定會跑）。
 這條鏈是 2026-10-27 用一份夾帶故意錯誤的 code review 提示測出來的：ultra 花 27-79 秒答完、minimax-m3.1-flash 93 秒、super-vl 57 秒，三者都找到那些錯誤；
 glm-5.3（396 秒）、glm-5.3-flash（該次 319 秒，之後幾次 10-15 秒；現收在這條 4 模型鏈的鏈尾）與 step-5-preview（228 秒，之後 35-87 秒）不是太慢就是太不穩，放不進前幾步；
-deepseek-v4.1-flash 回 504、kimi-k3 回 410（終止支援）、kimi-k2.6 回 404，nemotron-3.5-bolt-e4b 答得很弱。`openai/gpt-oss-20b` 已移出此鏈，因為 OpenAI 家族已經有 `azure` 了。延遲每次差很多
+deepseek-v4.1-flash 回 504、kimi-k3 回 410（終止支援）、kimi-k2.6 回 404，nemotron-3.5-bolt-e4b 答得很弱。`openai/gpt-oss-20b` 已移出此鏈，讓 OpenAI 家族只留給 `codex`。延遲每次差很多
 （免費佇列是共用的），所以鏈上混用不同廠牌。
 若模型只回推理過程而沒有最終答案，該段會以 `[reasoning only: ...]` 開頭；
 回答被截斷時會附上 `[truncated: hit max_tokens]`（可調高 `NIM_MAX_TOKENS`），被截斷的回答仍視為有效回答。
@@ -183,7 +182,7 @@ CLI 照預設順序執行時（沒有 `--order` 也沒有 `CONSULT_ORDER`），`
 
 - 更新時會以 `CONSULT_EXTRA_TIMEOUT`（預設 `180` 秒）探測符合資格的候選模型，**最多同時送 8 個請求**。有分數的模型，探測規則照舊；**未評分模型**（沒有 Artificial Analysis 分數）在更新探測時要回傳 HTTP 200、回應裡也有文字，才算合格（逾時或 429 不算）。快取 `~/.cache/claude-bridges/extra-models.json`（或 `$CLAUDE_BRIDGES_CACHE_DIR/extra-models.json`）會記錄 `{spec, score, vendor, stem}`（未評分模型的 `score` 為 `null`）與健康狀態 `health: {spec: {timeoutAt?, strikes?, goneAt?}}`，成功更新時會清除先前的 `goneAt`。另外有背景行程每 14 天更新一次，失敗的話隔天再試。只要分數抓不到或模型清單列不出來（NIM／OpenCode 回 HTTP 錯誤、結束代碼非 0，或丟出例外），這次更新就算失敗：保留該來源的舊候選名單、記下錯誤訊息，`checkedAt` 也不更新（沒有 NIM 金鑰或沒裝 `opencode` 只是直接跳過，不算失敗）。沒有快取時照常執行，不加額外成員。
 - 每次讀快取時都會重新算入選名單，不用等下次更新。先剔除有 `goneAt` 的、逾時滿 3 次被停用的，還有跟小組裡原有模型重複的（原有模型包括預設值、備援鏈、環境變數與命令列覆寫，以及 `--order` 指定的模型），名稱正規化後一樣的只留一個；CLI 引擎依序執行時（`cliSerialEnabled()`），`opencode:` 額外成員最多挑 1 個，其餘空位由其他候選補上。排序時，小組裡還沒有的家族排前面，已經有的排後面；同一組內依分數由高到低排，沒有分數的排最後。
-- 每次執行結束後，只要同一個家族有 2 個以上**成功回覆**，`consult-cli` 就會為這個家族印一行訊息。一個家族只算一票，由回覆的成員平分：這幾個成員意見一致，合起來就是一票；意見不同，就各算各分到的份。這一行的格式是 `[consult] same family, 1 vote shared: <label> (0.5), <label> (0.5)`（也會寫入 `--out-dir` 的 `_done` 檔、精簡評分輸出，以及 `--json` 輸出的 `data.same_family`）。家族歸類規則：`codex`/`azure` = `openai`、`agy`/`gemapp`/`gemini`/`vertex` = `google`、`deepseek`/`dsapi` = `deepseek`、`grok` = `xai`、`nim`/`openrouter`/`opencode` 依模型 id 判斷（`stepfun-ai` = `stepfun`、`x-ai` = `xai`、`meta-llama` = `meta`、`mistral` = `mistralai`、`ling` = `inclusionai`、`hy` = `tencent`），`copilot:auto` 為 `unknown`（不併入任何家族）。
+- 每次執行結束後，只要同一個家族有 2 個以上**成功回覆**，`consult-cli` 就會為這個家族印一行訊息。一個家族只算一票，由回覆的成員平分：這幾個成員意見一致，合起來就是一票；意見不同，就各算各分到的份。這一行的格式是 `[consult] same family, 1 vote shared: <label> (0.5), <label> (0.5)`（也會寫入 `--out-dir` 的 `_done` 檔、精簡評分輸出，以及 `--json` 輸出的 `data.same_family`）。家族歸類規則：`codex` = `openai`、`agy`/`gemapp`/`gemini`/`vertex` = `google`、`deepseek`/`dsapi` = `deepseek`、`grok` = `xai`、`nim`/`openrouter`/`opencode` 依模型 id 判斷（`stepfun-ai` = `stepfun`、`x-ai` = `xai`、`meta-llama` = `meta`、`mistral` = `mistralai`、`ling` = `inclusionai`、`hy` = `tencent`），`copilot:auto` 為 `unknown`（不併入任何家族）。
 - 額外成員一跑完（被 quorum 中斷或提早結束也算），就馬上寫入健康狀態。寫入時用跨行程的 lock 檔排隊：先重讀檔案，寫到暫存檔，再用原子操作蓋掉原檔：
   - 只要逾時（執行或探測時都算；「no response headers」、被 quorum 截斷、重試後還是 HTTP 429 也算），就會設定 `timeoutAt`，`strikes` 加 1；距離上次逾時滿 7 天，就從 1 重新算。不到 3 次時照常挑選。累積到 3 次就停用該模型，從最後一次逾時算起，7 天後恢復。`--check-extra-models` 會列出停用中的模型；
   - 要實際跑 **consult** 並順利拿到回覆，才會清掉 `timeoutAt` 和 `strikes`；更新探測就算成功，也不會清除 `timeoutAt`（不過滿 7 天還是會自動解除）；

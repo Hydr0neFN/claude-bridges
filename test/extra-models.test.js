@@ -138,7 +138,6 @@ test("same-model exclusion: only normalised matches to panel defaults and chains
     ["nemotron-3.5-super-vl-free", true],
     ["gemini-helium", true],
     ["gemini-helium-xhigh", true],
-    ["gpt-6.2-astra", true],
     ["deepseek-flash", true],
     // the deepseek engine serves deepseek-v4.1-flash:
     ["opencode:deepseek-v4.1-flash-free", true],
@@ -842,7 +841,6 @@ test("canonicalVendor, familyFromModelId, and engineFamily cover all engine fami
   assert.equal(canonicalVendor("meta-llama"), "meta");
 
   assert.equal(engineFamily("codex"), "openai");
-  assert.equal(engineFamily("azure"), "openai");
   assert.equal(engineFamily("agy"), "google");
   assert.equal(engineFamily("gemapp"), "google");
   assert.equal(engineFamily("gemini"), "google");
@@ -865,7 +863,7 @@ test("canonicalVendor, familyFromModelId, and engineFamily cover all engine fami
 test("sameFamilyGroups/Lines: groups only 2+ successful answers and never groups copilot:auto", () => {
   const results = [
     { engine: "codex", ok: true, body: "a" },
-    { engine: "azure", ok: true, body: "b" },
+    { engine: "copilot:gpt-5", ok: true, body: "b" },
     { engine: "agy", ok: true, body: "c" },
     { engine: "gemini", ok: false, reason: "429" }, // failed -> not counted
     { engine: "copilot:auto", ok: true, body: "d" },
@@ -876,12 +874,12 @@ test("sameFamilyGroups/Lines: groups only 2+ successful answers and never groups
     { engine: "openrouter:stepfun/step-5-turbo:free", ok: true, body: "i" },
   ];
   assert.deepEqual(sameFamilyGroups(results), [
-    { family: "openai", engines: ["codex", "azure"] },
+    { family: "openai", engines: ["codex", "copilot:gpt-5"] },
     { family: "deepseek", engines: ["deepseek", "dsapi"] },
     { family: "stepfun", engines: ["nim:stepfun-ai/step-5", "openrouter:stepfun/step-5-turbo:free"] },
   ]);
   assert.deepEqual(sameFamilyLines(results), [
-    "[consult] same family, 1 vote shared: codex (0.5), azure (0.5)",
+    "[consult] same family, 1 vote shared: codex (0.5), copilot:gpt-5 (0.5)",
     "[consult] same family, 1 vote shared: deepseek (0.5), dsapi (0.5)",
     "[consult] same family, 1 vote shared: nim:stepfun-ai/step-5 (0.5), openrouter:stepfun/step-5-turbo:free (0.5)",
   ]);
@@ -891,7 +889,7 @@ test("executeModeAll & runEnvelope: include same-family lines in stdout, --out-d
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "cb-same-fam-"));
   const results = [
     { engine: "codex", ok: true, body: "openai 1" },
-    { engine: "azure", ok: true, body: "openai 2" },
+    { engine: "copilot:gpt-5", ok: true, body: "openai 2" },
     { engine: "agy", ok: true, body: "google 1" },
     { engine: "gemini", ok: false, reason: "timed out" },
     { engine: "copilot:auto", ok: true, body: "unknown 1" },
@@ -905,9 +903,9 @@ test("executeModeAll & runEnvelope: include same-family lines in stdout, --out-d
   );
   const textOut = textLogs.join("\n");
   const sameFamilyOut = textOut.split("\n").filter((l) => l.startsWith("[consult] same family, 1 vote shared:"));
-  assert.deepEqual(sameFamilyOut, ["[consult] same family, 1 vote shared: codex (0.5), azure (0.5)"]);
+  assert.deepEqual(sameFamilyOut, ["[consult] same family, 1 vote shared: codex (0.5), copilot:gpt-5 (0.5)"]);
   const doneContent = fs.readFileSync(path.join(outDir, "_done"), "utf8");
-  assert.match(doneContent, /\[consult\] same family, 1 vote shared: codex \(0\.5\), azure \(0\.5\)/);
+  assert.match(doneContent, /\[consult\] same family, 1 vote shared: codex \(0\.5\), copilot:gpt-5 \(0\.5\)/);
 
   // 2) Compact mode with --out-dir and scoring on
   const compactLogs = [];
@@ -920,7 +918,7 @@ test("executeModeAll & runEnvelope: include same-family lines in stdout, --out-d
       error: () => {},
     },
   );
-  assert.match(compactLogs.join("\n"), /\[consult\] same family, 1 vote shared: codex \(0\.5\), azure \(0\.5\)/);
+  assert.match(compactLogs.join("\n"), /\[consult\] same family, 1 vote shared: codex \(0\.5\), copilot:gpt-5 \(0\.5\)/);
 
   // 3) JSON mode via executeModeAll and runEnvelope
   const jsonLogs = [];
@@ -929,7 +927,7 @@ test("executeModeAll & runEnvelope: include same-family lines in stdout, --out-d
     { runPanel: async () => results, log: (s) => jsonLogs.push(s), error: () => {} },
   );
   const parsed = JSON.parse(jsonLogs[0]);
-  assert.deepEqual(parsed.data.same_family, [{ family: "openai", engines: ["codex", "azure"] }]);
+  assert.deepEqual(parsed.data.same_family, [{ family: "openai", engines: ["codex", "copilot:gpt-5"] }]);
 
   const envNoGroup = runEnvelope({ mode: "all", results: [{ engine: "codex", ok: true, body: "a" }, { engine: "agy", ok: true, body: "b" }] });
   assert.equal(envNoGroup.data.same_family, undefined);
@@ -996,7 +994,6 @@ test("fix 2: buildPanelModelSet excludes CLI/env model overrides, env chains, an
     OPENROUTER_MODEL: "vendorB/or-override:free",
     KAGGLE_PANEL_MODEL: "vendorC/kaggle-override",
     GEMINI_MODEL: "gemini-override",
-    AZURE_OPENAI_MODEL: "azure-override",
     VERTEX_MODEL: "vertex-override",
     DSAPI_MODEL: "dsapi-override",
     DEEPSEEKER_MODEL: "dsk-override",
@@ -1022,7 +1019,6 @@ test("fix 2: buildPanelModelSet excludes CLI/env model overrides, env chains, an
     "vendorB/or-override:free",
     "vendorC/kaggle-override",
     "gemini-override",
-    "azure-override",
     "vertex-override",
     "dsapi-override",
     "dsk-override",
@@ -1070,7 +1066,7 @@ test("fix 3: --round2 keeps CONSULT_EXTRA_TIMEOUT for round-1 extras, records he
     prompt: "A or B?",
     answers: [
       { label: "codex", body: "A" },
-      { label: "azure", body: "A too" },
+      { label: "copilot:gpt-5", body: "A too" },
       { label: "nim:stepfun-ai/step-5", body: "B" },
     ],
   };
@@ -1081,7 +1077,7 @@ test("fix 3: --round2 keeps CONSULT_EXTRA_TIMEOUT for round-1 extras, records he
       cwd: dir,
       timeoutSec: 300,
       extraTimeout: 123,
-      opts: { nim: {}, codex: {}, azure: {} },
+      opts: { nim: {}, codex: {}, copilot: {} },
       extraSet: new Set(readRound1Extras(dir)),
       json: false,
       models: {},
@@ -1103,8 +1099,8 @@ test("fix 3: --round2 keeps CONSULT_EXTRA_TIMEOUT for round-1 extras, records he
   assert.equal(seenOpts.codex.nim.timeoutSec, undefined);
   assert.deepEqual(recordedHealth, [{ name: "nim:stepfun-ai/step-5", outcome: "timeout" }]);
   const out = logs.join("\n");
-  assert.match(out, /\[consult\] same family, 1 vote shared: codex \(0\.5\), azure \(0\.5\)/);
-  assert.match(fs.readFileSync(path.join(dir2, "_done"), "utf8"), /\[consult\] same family, 1 vote shared: codex \(0\.5\), azure \(0\.5\)/);
+  assert.match(out, /\[consult\] same family, 1 vote shared: codex \(0\.5\), copilot:gpt-5 \(0\.5\)/);
+  assert.match(fs.readFileSync(path.join(dir2, "_done"), "utf8"), /\[consult\] same family, 1 vote shared: codex \(0\.5\), copilot:gpt-5 \(0\.5\)/);
 });
 
 test("fix 4: STEM_TO_VENDOR maps mistral/ling/hy to the same family as NIM vendors", () => {

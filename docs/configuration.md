@@ -34,7 +34,7 @@ Overrides for the consult panel: `COPILOT_BRIDGE_BIN`, `CODEX_BRIDGE_BIN`, `AGY_
 | `CONSULT_STRAGGLER_SEC` | `0` (off) | Off by default: the panel waits for every engine. Set it (for example `60`) to turn the cutoff on. Extra seconds a still-running engine gets after the quorum is reached. Then it is cut: its child process is killed, it is listed as failed with `cut: quorum reached, no answer within +60s` (also in the run status file), and the result is built from the answers that came back. `0` turns the cutoff off. Without a quorum nothing is cut and the per-engine timeouts apply |
 | `CONSULT_MAX_OUTPUT_CHARS` | `50000` | Total output truncation cap |
 | `CONSULT_PER_ENGINE_CHARS` | `20000` | Per-engine truncation in `all` mode |
-| `CONSULT_ORDER` | `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,azure,gemini,kaggle` | Default engine order of `consult-cli`. The MCP server's default differs: see [engines.md](engines.md) |
+| `CONSULT_ORDER` | `copilot,codex,deepseek,agy,gemapp,nim,openrouter,opencode,gemini,databricks,kaggle` | Default engine order of `consult-cli`. The MCP server's default differs: see [engines.md](engines.md) |
 | `CONSULT_MODE` | `all` | Default mode (`all` or `first`) |
 | `COPILOT_MODEL` | (unset = auto) | Passed as `--model` only when set. If Copilot rejects it (auto-only plans such as Student), retried once on auto and labelled `copilot (auto; <model> unavailable on this plan)` |
 | `COPILOT_EFFORT` | (unset) | `--reasoning-effort none\|minimal\|low\|medium\|high\|xhigh\|max` |
@@ -65,12 +65,6 @@ Overrides for the consult panel: `COPILOT_BRIDGE_BIN`, `CODEX_BRIDGE_BIN`, `AGY_
 | `DEEPSEEK_API_KEY` | (unset) | Official DeepSeek API key for `dsapi`; takes precedence over the key file |
 | `DSAPI_KEY_PATH` | `~/.secrets/deepseek-api.txt` (fallback: `~/.deepseek-api-key`) | Key file override when `DEEPSEEK_API_KEY` is unset (the first `sk-...` token is used) |
 | `DSAPI_MODEL` | `deepseek-flash` | Default `dsapi` model when neither the order entry nor `--dsapi-model` sets one; must be a flash id (no `pro`/`reasoner`) |
-| `AZURE_OPENAI_KEY` | (unset) | Azure OpenAI key; takes precedence over `~/.secrets/azure-openai-key` (fallback: `~/.azure-openai-key`) |
-| `AZURE_OPENAI_ENDPOINT` | (unset) | Azure OpenAI resource endpoint; takes precedence over `~/.azure-openai-endpoint` |
-| `AZURE_OPENAI_MODEL` | `gpt-6.2-astra` | Default Azure model when neither the order entry nor `--azure-model` sets one |
-| `AZURE_MAX_TOKENS` | `16000` | `max_completion_tokens` sent to Azure |
-| `AZURE_TIMEOUT` | `300` | Azure timeout in seconds (positive number); capped at 600, ignores `CONSULT_TIMEOUT` |
-| `AZURE_REASONING_EFFORT` | `high` | `reasoning_effort` sent to Azure (`none\|minimal\|low\|medium\|high\|xhigh\|max`; `none` omits the field) |
 | `KAGGLE_PANEL_MODEL` | `grok-4.7` | Model of a bare `kaggle` entry when `--kaggle-model` is not set. The default CLI order has one bare `kaggle` entry, so both settings change it |
 | `KAGGLE_TIMEOUT_SEC` | `420` | Whole Kaggle call in seconds (positive number); ignores `CONSULT_TIMEOUT` |
 | `KAGGLE_CLI_JSON` | (unset) | JSON array that replaces the command `uvx ... kaggle benchmarks` |

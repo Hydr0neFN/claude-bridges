@@ -310,19 +310,19 @@ test("serial mode via runPanel keeps queued CLI engines in 'queued' state until 
 
 test("engines[].model: from an engine:model label at start, then from the engine that answered", () => {
   const dir = tmpDir();
-  const st = createRunStatus({ kind: "all", question: "q", order: ["agy:gemini-4-argon-high", "azure", "codex"], dir, now: () => 1, pid: 7 });
+  const st = createRunStatus({ kind: "all", question: "q", order: ["agy:gemini-4-argon-high", "databricks", "codex"], dir, now: () => 1, pid: 7 });
   let doc = readJson(st.file);
   assert.deepEqual(doc.engines.map((e) => e.model), ["gemini-4-argon-high", null, null]);
-  st.settle("azure", { ok: true, engine: "azure:gpt-6.1-sol", body: "B" });
+  st.settle("databricks", { ok: true, engine: "databricks:system.ai.gpt-oss-120b", body: "B" });
   st.settle("codex", { skipped: true, reason: "locked" });
   doc = readJson(st.file);
-  assert.equal(doc.engines[1].model, "gpt-6.1-sol");
+  assert.equal(doc.engines[1].model, "system.ai.gpt-oss-120b");
   assert.equal(doc.engines[2].model, null);
 });
 
 test("engines[].model: a bare label takes its model from the models option", () => {
-  const st = createRunStatus({ kind: "all", question: "q", order: ["azure", "copilot"], dir: tmpDir(), now: () => 1, pid: 8, models: { azure: "gpt-6.1-sol" } });
-  assert.deepEqual(readJson(st.file).engines.map((e) => e.model), ["gpt-6.1-sol", null]);
+  const st = createRunStatus({ kind: "all", question: "q", order: ["databricks", "copilot"], dir: tmpDir(), now: () => 1, pid: 8, models: { databricks: "system.ai.gpt-oss-120b" } });
+  assert.deepEqual(readJson(st.file).engines.map((e) => e.model), ["system.ai.gpt-oss-120b", null]);
 });
 
 test("engines[].model: a route note names the model, free-text notes do not", () => {
@@ -337,7 +337,6 @@ test("panelModels: every bare engine has a model to show from the start", async 
   const { panelModels } = await import("../lib/engines.js");
   const m = panelModels({}, {});
   assert.equal(m.copilot, "auto");
-  assert.equal(m.azure, "gpt-6.2-astra");
   assert.equal(m.opencode, "big-pickle");
   assert.equal(m.vertex, "google/gemini-helium");
   for (const k of ["codex", "deepseek", "dsapi", "agy", "gemini", "nim", "openrouter", "vertex"]) assert.ok(m[k], k);
